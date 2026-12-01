@@ -21,3 +21,7 @@ node_modules
 
 # Generated PINs for personnel imports (never commit)
 workers/hammasir/sample-data/private/
+
+# Confidential strategy inputs and validated Worker-only payload
+workers/hammasir/strategy/private/
+workers/hammasir/src/strategy/generated/

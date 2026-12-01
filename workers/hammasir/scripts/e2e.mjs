@@ -3,7 +3,7 @@
 // from README.md, run `node scripts/e2e.mjs`. It creates test units/personnel in that DB.
 import { readFileSync } from 'node:fs';
 
-const API = 'http://localhost:8787';
+const API = 'http://127.0.0.1:' + Number(process.env.HAMMASIR_TEST_PORT || 8787);
 const ADMIN = 'dev-admin-token-0123456789';
 let failures = 0;
 let passes = 0;
@@ -276,6 +276,33 @@ check('delete employee', (await admin('/api/admin/employees/3001/delete', {})).s
 check('deleted cannot log in', (await login('3001', '111111')).status === 401);
 check('delete unknown 404', (await admin('/api/admin/employees/3001/delete', {})).status === 404);
 check('crud needs admin', (await call('/api/admin/employees', { token: tA })).status === 401);
+
+// ---------- private strategy snapshot and per-employee grant (draft fixture) ----------
+if (process.argv.includes('--strategy')) {
+  const strategy = '/api/strategy';
+  for (const suffix of ['/graph', '/overview', '/objective/P3', '/edge/HP4', '/unit/U-FIN', '/source_tables.json']) {
+    check('strategy signed out ' + suffix, (await call(strategy + suffix)).status === 401);
+    check('strategy ordinary employee ' + suffix, (await call(strategy + suffix, {token:tA})).status === 403);
+    check('strategy ungranted manager ' + suffix, (await call(strategy + suffix, {token:tM})).status === 403);
+  }
+  const reviewer = {code:'2001',name:'تکنسین الف',teamId:'site-a',department:'technical',isManager:false};
+  check('admin grants draft access', (await admin('/api/admin/employees/save',{...reviewer,strategyReviewer:true})).status===200);
+  check('same session advertises capability', (await me(tA)).employee.canViewStrategy === true);
+  const graph = await call(strategy+'/graph',{token:tA});
+  check('draft version private and uncached', graph.status===200 && graph.data.graph.status==='draft' && graph.headers.get('cache-control').includes('no-store'));
+  const version='?version='+encodeURIComponent(graph.data.graph.revision);
+  for (const suffix of ['/overview','/objective/P12','/edge/HP4','/unit/U-FIN']) {
+    check('protected read '+suffix,(await call(strategy+suffix+version,{token:tA})).status===200);
+  }
+  check('snapshot changes cannot mix versions',(await call(strategy+'/objective/P3?version=old',{token:tA})).status===409);
+  check('archive inaccessible to reviewer',(await call(strategy+'/source_tables.json'+version,{token:tA})).status===404);
+  check('unknown objective',(await call(strategy+'/objective/missing'+version,{token:tA})).status===404);
+  check('read-only graph',(await call(strategy+'/graph',{token:tA,body:{}})).status===404);
+  await admin('/api/admin/employees/save',reviewer);
+  check('older admin client preserves grant',(await me(tA)).employee.canViewStrategy===true);
+  await admin('/api/admin/employees/save',{...reviewer,strategyReviewer:false});
+  check('revocation effective on existing session',(await call(strategy+'/edge/HP4'+version,{token:tA})).status===403);
+}
 
 // ---------- hygiene ----------
 check('non-object json 400', (await call('/api/login', { raw: '"x"' })).status === 400);

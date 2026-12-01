@@ -50,7 +50,7 @@ export async function deleteTeam(env: Env, id: string) {
 
 export async function listEmployees(env: Env) {
   const { results } = await env.DB.prepare(
-    `SELECT e.code, e.name, e.team_id AS teamId, t.name AS teamName, e.department, e.is_manager AS isManager,
+    `SELECT e.code, e.name, e.team_id AS teamId, t.name AS teamName, e.department, e.is_manager AS isManager, e.strategy_reviewer AS strategyReviewer,
        e.job_title AS jobTitle, e.mobile, e.locked_until > ? AS locked
      FROM employees e JOIN teams t ON t.id = e.team_id
      ORDER BY t.name, e.name`,
@@ -71,6 +71,7 @@ export async function saveEmployee(env: Env, request: Request) {
     teamId?: unknown;
     department?: unknown;
     isManager?: unknown;
+    strategyReviewer?: unknown;
     pin?: unknown;
     create?: unknown;
   }>(request);
@@ -79,6 +80,7 @@ export async function saveEmployee(env: Env, request: Request) {
   const teamId = cleanText(body.teamId, 40);
   const department = cleanText(body.department, 20) || null;
   const isManager = body.isManager === true ? 1 : 0;
+  const reviewer = typeof body.strategyReviewer === 'boolean' ? Number(body.strategyReviewer) : null;
   if (!CODE_PATTERN.test(code)) throw new HttpError(400, 'کد پرسنلی نامعتبر است');
   if (!name) throw new HttpError(400, 'نام را وارد کنید');
   if (department && !DEPARTMENTS.includes(department as Department)) throw new HttpError(400, 'واحد سازمانی نامعتبر است');
@@ -87,9 +89,9 @@ export async function saveEmployee(env: Env, request: Request) {
 
   if (body.create !== true) {
     const result = await env.DB.prepare(
-      'UPDATE employees SET name = ?, team_id = ?, department = ?, is_manager = ? WHERE code = ?',
+      'UPDATE employees SET name = ?, team_id = ?, department = ?, is_manager = ?, strategy_reviewer = COALESCE(?, strategy_reviewer) WHERE code = ?',
     )
-      .bind(name, teamId, department, isManager, code)
+      .bind(name, teamId, department, isManager, reviewer, code)
       .run();
     if (!result.meta.changes) throw new HttpError(404, ERRORS.notFound);
     return { ok: true };
@@ -100,9 +102,9 @@ export async function saveEmployee(env: Env, request: Request) {
   const exists = await env.DB.prepare('SELECT 1 FROM employees WHERE code = ?').bind(code).first();
   if (exists) throw new HttpError(409, 'این کد پرسنلی قبلاً ثبت شده است');
   await env.DB.prepare(
-    'INSERT INTO employees (code, name, team_id, department, is_manager, pin_hash) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO employees (code, name, team_id, department, is_manager, strategy_reviewer, pin_hash) VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
-    .bind(code, name, teamId, department, isManager, await hashPin(env, code, pin))
+    .bind(code, name, teamId, department, isManager, reviewer ?? 0, await hashPin(env, code, pin))
     .run();
   return { ok: true, pin };
 }

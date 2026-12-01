@@ -82,6 +82,7 @@ export interface MeResponse {
     teamName: string;
     department: Department | null;
     isManager: boolean;
+    canViewStrategy?: boolean;
     jobTitle: string;
     mobile: string;
   };
@@ -490,6 +491,7 @@ export interface AdminEmployee {
   teamName: string;
   department: Department | null;
   isManager: number;
+  strategyReviewer: number;
   jobTitle: string;
   mobile: string;
   locked: number;

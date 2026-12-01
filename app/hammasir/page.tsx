@@ -21,7 +21,7 @@ export default function HammasirPage() {
         description="روزی پنج دقیقه؛ یاد بگیرید، ماموریت انجام دهید و برای کارگاه خود رادکوین جمع کنید."
       />
       <section className="py-10 md:py-16 bg-background">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+        <div className="max-w-3xl has-[.strategy-explorer]:max-w-[96rem] mx-auto px-4 sm:px-6">
           <HammasirApp />
         </div>
       </section>

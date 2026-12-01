@@ -30,10 +30,11 @@ interface Draft {
   teamId: string;
   department: string;
   isManager: boolean;
+  strategyReviewer: boolean;
   pin: string;
 }
 
-const EMPTY: Draft = { create: true, code: '', name: '', teamId: '', department: '', isManager: false, pin: '' };
+const EMPTY: Draft = { create: true, code: '', name: '', teamId: '', department: '', isManager: false, strategyReviewer: false, pin: '' };
 
 /** Personnel table: search, add, edit, new PIN (shown once), delete. */
 export default function AdminPersonnel({ token, units, onChanged, onSessionExpired }: AdminPersonnelProps) {
@@ -105,6 +106,7 @@ export default function AdminPersonnel({ token, units, onChanged, onSessionExpir
       teamId: employee.teamId,
       department: employee.department ?? '',
       isManager: employee.isManager === 1,
+      strategyReviewer: employee.strategyReviewer === 1,
       pin: '',
     });
     setMessage(null);
@@ -194,6 +196,11 @@ export default function AdminPersonnel({ token, units, onChanged, onSessionExpir
               className="size-4 accent-brand-700"
             />
             مدیر یا سرپرست (دسترسی «تیم من»)
+          </label>
+          <label className="flex items-center gap-2 self-end py-2.5 text-sm text-brand-900">
+            <input type="checkbox" checked={draft.strategyReviewer} className="size-4 accent-brand-700"
+              onChange={(e) => setDraft({ ...draft, strategyReviewer: e.target.checked })} />
+            مجوز مرور پیش‌نویس استراتژی
           </label>
         </div>
         {message ? (

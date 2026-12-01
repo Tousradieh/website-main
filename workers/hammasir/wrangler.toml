@@ -18,3 +18,7 @@ ALLOWED_ORIGIN = "https://tousradieh.com,https://www.tousradieh.com"
 # Set secrets (not committed):
 #   npx wrangler secret put ADMIN_TOKEN   # password for the /hammasir/admin page (16+ chars)
 #   npx wrangler secret put PIN_PEPPER    # random string mixed into PIN hashes (16+ chars)
+
+[build]
+command = "npm run strategy:prepare"
+watch_dir = "strategy"

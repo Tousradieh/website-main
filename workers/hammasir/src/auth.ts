@@ -35,6 +35,7 @@ export interface Employee {
   team_name: string;
   department: Department | null;
   is_manager: number;
+  strategy_reviewer: number;
   job_title: string;
   mobile: string;
 }
@@ -126,7 +127,7 @@ export async function requireEmployee(env: Env, request: Request): Promise<Emplo
   const token = bearer(request);
   if (!token) throw new HttpError(401, ERRORS.unauthorized);
   const row = await env.DB.prepare(
-    `SELECT e.code, e.name, e.team_id, t.name AS team_name, e.department, e.is_manager, e.job_title, e.mobile
+    `SELECT e.code, e.name, e.team_id, t.name AS team_name, e.department, e.is_manager, e.strategy_reviewer, e.job_title, e.mobile
      FROM sessions s
      JOIN employees e ON e.code = s.employee_code
      JOIN teams t ON t.id = e.team_id

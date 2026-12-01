@@ -1,11 +1,13 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { BookOpenCheck, ClipboardCheck, Gift, LogOut, Trophy, Users, Wallet } from 'lucide-react';
+import { BookOpenCheck, Compass, ClipboardCheck, Gift, LogOut, Trophy, Users, Wallet } from 'lucide-react';
 import { useHammasirData } from '@/hooks/useHammasirData';
 import { useStoredToken } from '@/hooks/useStoredToken';
 import { cn } from '@/lib/utils';
 import { HAMMASIR_APP_ID, hammasirApi, sessionToken, type MeResponse } from '@/lib/hammasir';
+import dynamic from 'next/dynamic';
+import { changeHash, strategyHref, usePortalHash } from './strategy/navigation';
 import LoginForm from './LoginForm';
 import StatusPanel from './StatusPanel';
 import LearnPanel from './LearnPanel';
@@ -14,12 +16,15 @@ import StorePanel from './StorePanel';
 import LeaderboardPanel from './LeaderboardPanel';
 import TeamPanel from './TeamPanel';
 
+const Explorer = dynamic(() => import('./strategy/Explorer'));
+
 const TABS = [
   { id: 'status', label: 'وضعیت من', icon: Wallet },
   { id: 'learn', label: 'آموزش', icon: BookOpenCheck },
   { id: 'missions', label: 'ماموریت‌ها', icon: ClipboardCheck },
   { id: 'store', label: 'جوایز', icon: Gift },
   { id: 'league', label: 'لیگ', icon: Trophy },
+  { id: 'strategy', label: 'استراتژی سازمان', icon: Compass, strategyOnly: true },
   { id: 'team', label: 'تیم من', icon: Users, managersOnly: true },
 ] as const;
 
@@ -41,10 +46,12 @@ export default function HammasirApp() {
 }
 
 function SignedInApp({ token, onSignOut }: { token: string; onSignOut: () => void }) {
-  const [tab, setTab] = useState<TabId>('status');
+  const [localTab, setTab] = useState<TabId>('status');
+  const hash = usePortalHash();
+  const tab = /^#strategy(?:\/|$)/.test(hash) ? 'strategy' : localTab;
   // Only used to decide whether the manager tab is shown.
-  const { data: me } = useHammasirData<MeResponse>('/api/me', token, onSignOut);
-  const tabs = TABS.filter((item) => !('managersOnly' in item) || me?.employee.isManager);
+  const { data: me, error: profileError } = useHammasirData<MeResponse>('/api/me', token, onSignOut);
+  const tabs = TABS.filter((item) => (!('managersOnly' in item) || me?.employee.isManager) && (!('strategyOnly' in item) || me?.employee.canViewStrategy));
 
   return (
     <div id={HAMMASIR_APP_ID} className="scroll-mt-24">
@@ -52,7 +59,7 @@ function SignedInApp({ token, onSignOut }: { token: string; onSignOut: () => voi
         <nav
           className={cn(
             'flex-1 grid grid-cols-3 gap-1 rounded-xl bg-card border border-border p-1',
-            tabs.length > 5 ? 'sm:grid-cols-6' : 'sm:grid-cols-5',
+            tabs.length > 6 ? 'sm:grid-cols-7' : tabs.length > 5 ? 'sm:grid-cols-6' : 'sm:grid-cols-5',
           )}
           aria-label="بخش‌های کمپین"
         >
@@ -60,7 +67,10 @@ function SignedInApp({ token, onSignOut }: { token: string; onSignOut: () => voi
             <button
               key={id}
               type="button"
-              onClick={() => setTab(id)}
+              onClick={() => {
+                if (id === 'strategy') changeHash(strategyHref('map'));
+                else { setTab(id); if (tab === 'strategy') changeHash(''); }
+              }}
               aria-current={tab === id ? 'page' : undefined}
               className={cn(
                 'flex flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs sm:text-sm font-medium transition-colors',
@@ -83,6 +93,9 @@ function SignedInApp({ token, onSignOut }: { token: string; onSignOut: () => voi
         </button>
       </div>
 
+      {tab === 'strategy' && (me?.employee.canViewStrategy
+        ? <Explorer hash={hash} access={{token,onExpired:onSignOut}}/>
+        : <p role="status">{profileError || (me ? 'مجوز مشاهده این نسخه استراتژی را ندارید.' : 'در حال بررسی دسترسی…')}</p>)}
       {tab === 'status' ? <StatusPanel token={token} onSessionExpired={onSignOut} /> : null}
       {tab === 'learn' ? <LearnPanel token={token} onSessionExpired={onSignOut} /> : null}
       {tab === 'missions' ? <MissionsPanel token={token} onSessionExpired={onSignOut} /> : null}

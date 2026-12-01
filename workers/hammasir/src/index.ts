@@ -1,3 +1,4 @@
+import { strategyRead } from './strategy';
 import * as admin from './admin';
 import { login, logout, requireAdmin, requireEmployee } from './auth';
 import * as campaign from './campaign';
@@ -21,6 +22,7 @@ async function route(env: Env, request: Request): Promise<unknown> {
 
   // Everything below is for signed-in personnel only.
   const employee = await requireEmployee(env, request);
+  if (pathname.startsWith('/api/strategy/')) return strategyRead(employee, request);
   let match: RegExpMatchArray | null;
 
   if (method === 'GET' && pathname === '/api/me') return campaign.me(env, employee);

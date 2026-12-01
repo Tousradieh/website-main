@@ -2,14 +2,22 @@
   "name": "tousradieh-hammasir-worker",
   "private": true,
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "STRATEGY_LOCAL_DEV=1 wrangler dev",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
     "db:seed:local": "wrangler d1 execute hammasir --local --file=seed.sql",
     "db:migrate": "wrangler d1 migrations apply hammasir --remote",
     "db:migrate:local": "wrangler d1 migrations apply hammasir --local",
     "typecheck": "tsc -p .",
-    "check:curriculum": "esbuild scripts/check-curriculum.ts --bundle --platform=node --log-level=warning | node"
+    "check:curriculum": "esbuild scripts/check-curriculum.ts --bundle --platform=node --log-level=warning | node",
+    "strategy:validate": "node scripts/run-ts.mjs scripts/prepare-strategy.ts --check",
+    "strategy:prepare": "node scripts/run-ts.mjs scripts/prepare-strategy.ts",
+    "strategy:test": "node scripts/run-ts.mjs scripts/test-strategy.ts",
+    "pretypecheck": "STRATEGY_LOCAL_DEV=1 npm run strategy:prepare",
+    "strategy:browser": "node scripts/strategy-browser.mjs",
+    "strategy:check-export": "node scripts/run-ts.mjs scripts/check-strategy-export.ts",
+    "strategy:e2e": "node scripts/e2e.mjs --strategy",
+    "prestrategy:test": "npm run strategy:prepare"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260722.1",

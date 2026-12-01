@@ -33,16 +33,16 @@ export class HttpError extends Error {
   }
 }
 
-export function corsHeaders(env: Env, request: Request): Record<string, string> {
+export function corsHeaders(env: Pick<Env, 'ALLOWED_ORIGIN'>, request: Request): Record<string, string> {
   const origin = request.headers.get('Origin') ?? '';
   const allowed = (env.ALLOWED_ORIGIN ?? '*')
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
-  const allowOrigin = allowed.includes('*') ? '*' : allowed.includes(origin) ? origin : 'null';
+  const allowOrigin = allowed.includes('*') ? '*' : allowed.includes(origin) ? origin : undefined;
 
   return {
-    'Access-Control-Allow-Origin': allowOrigin,
+    ...(allowOrigin && { 'Access-Control-Allow-Origin': allowOrigin }),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
@@ -56,6 +56,10 @@ export function json(env: Env, request: Request, body: unknown, status = 200): R
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...(new URL(request.url).pathname.startsWith('/api/strategy/') && {
+        'Cache-Control': 'private, no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      }),
       'X-Content-Type-Options': 'nosniff',
       ...corsHeaders(env, request),
     },
