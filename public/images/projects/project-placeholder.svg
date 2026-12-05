@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" fill="none">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1200" y2="700" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E3A6E"/>
+      <stop offset="1" stop-color="#102749"/>
+    </linearGradient>
+    <linearGradient id="road" x1="600" y1="360" x2="600" y2="700" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#526783"/>
+      <stop offset="1" stop-color="#263B59"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#background)" d="M0 0h1200v700H0z"/>
+  <circle cx="956" cy="142" r="220" fill="#fff" fill-opacity=".04"/>
+  <circle cx="140" cy="606" r="300" fill="#fff" fill-opacity=".035"/>
+  <path d="M0 510c210-106 375-90 600-18 234 75 405 78 600-15v223H0V510Z" fill="#fff" fill-opacity=".055"/>
+  <path d="M475 700 554 395h92l79 305H475Z" fill="url(#road)"/>
+  <path d="m572 700 20-305h16l20 305h-56Z" fill="#fff" fill-opacity=".78"/>
+  <path d="M0 0h1200v700H0z" fill="#0b1c34" fill-opacity=".12"/>
+  <text x="600" y="215" fill="#fff" font-family="sans-serif" font-size="38" font-weight="700" text-anchor="middle" direction="rtl">کارنامه اجرایی توس‌رادیه</text>
+  <text x="600" y="275" fill="#dbe7f7" font-family="sans-serif" font-size="23" text-anchor="middle" direction="rtl">تصویر اختصاصی این پروژه در دسترس نیست</text>
+</svg>
