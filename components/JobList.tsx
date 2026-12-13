@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { jobPositions } from '@/lib/data';
+import { Button } from '@/components/ui/button';
+import { useHammasirData } from '@/hooks/useHammasirData';
 import { CONTACT } from '@/lib/constants';
 import type { JobPosition } from '@/lib/types';
 import { MapPin, Clock, Briefcase, ArrowLeft } from 'lucide-react';
@@ -12,7 +13,9 @@ const JobModal = dynamic(() => import('@/components/JobModal'), {
 });
 
 export default function JobList() {
-  const [selected, setSelected] = useState<JobPosition | null>(null);
+  const { data, error, reload } = useHammasirData<{ jobs: JobPosition[] }>('/api/jobs');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = data?.jobs.find((job) => job.id === selectedId);
 
   return (
     <>
@@ -40,56 +43,67 @@ export default function JobList() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {jobPositions.map((job) => (
-              <button
-                key={job.id}
-                type="button"
-                className="group bg-card rounded-xl border border-border p-6 hover:border-brand-500 hover:shadow-md transition-all duration-200 text-right w-full"
-                onClick={() => setSelected(job)}
-                aria-label={`مشاهده جزئیات موقعیت: ${job.title}`}
-              >
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <div>
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-700 text-xs font-medium mb-2">
+          {error ? (
+            <div className="space-y-3 text-center">
+              <p role="alert" className="text-sm text-destructive">دریافت موقعیت‌های شغلی ممکن نشد.</p>
+              <Button type="button" variant="outline" onClick={reload}>تلاش دوباره</Button>
+            </div>
+          ) : !data ? (
+            <p role="status" className="text-center text-sm text-muted-foreground">در حال دریافت موقعیت‌های شغلی…</p>
+          ) : data.jobs.length === 0 ? (
+            <p className="text-center text-sm text-muted-foreground">در حال حاضر موقعیت شغلی بازی وجود ندارد.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {data.jobs.map((job) => (
+                <button
+                  key={job.id}
+                  type="button"
+                  className="group bg-card rounded-xl border border-border p-6 hover:border-brand-500 hover:shadow-md transition-all duration-200 text-right w-full"
+                  onClick={() => setSelectedId(job.id)}
+                  aria-label={`مشاهده جزئیات موقعیت: ${job.title}`}
+                >
+                  <div className="flex items-start justify-between gap-4 mb-3">
+                    <div className="min-w-0 wrap-anywhere">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-700 text-xs font-medium mb-2">
+                        {job.department}
+                      </span>
+                      <h3 className="font-heading font-bold text-brand-900 text-xl">
+                        {job.title}
+                      </h3>
+                    </div>
+                    <div className="flex-shrink-0 w-9 h-9 rounded-full border border-border flex items-center justify-center text-brand-500 group-hover:bg-brand-900 group-hover:border-brand-900 group-hover:text-white transition-all mt-1">
+                      <ArrowLeft size={16} className="rtl-flip" />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 mb-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin size={12} className="text-brand-400 flex-shrink-0" />
+                      {job.location}
+                    </span>
+                    {job.type && (
+                      <span className="flex items-center gap-1.5">
+                        <Clock size={12} className="text-brand-400 flex-shrink-0" />
+                        {job.type}
+                      </span>
+                    )}
+                    <span className="flex items-center gap-1.5">
+                      <Briefcase size={12} className="text-brand-400 flex-shrink-0" />
                       {job.department}
                     </span>
-                    <h3 className="font-heading font-bold text-brand-900 text-xl">
-                      {job.title}
-                    </h3>
                   </div>
-                  <div className="flex-shrink-0 w-9 h-9 rounded-full border border-border flex items-center justify-center text-brand-500 group-hover:bg-brand-900 group-hover:border-brand-900 group-hover:text-white transition-all mt-1">
-                    <ArrowLeft size={16} className="rtl-flip" />
-                  </div>
-                </div>
 
-                <div className="flex flex-wrap gap-3 mb-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <MapPin size={12} className="text-brand-400 flex-shrink-0" />
-                    {job.location}
-                  </span>
-                  {job.type && (
-                    <span className="flex items-center gap-1.5">
-                      <Clock size={12} className="text-brand-400 flex-shrink-0" />
-                      {job.type}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1.5">
-                    <Briefcase size={12} className="text-brand-400 flex-shrink-0" />
-                    {job.department}
-                  </span>
-                </div>
-
-                <p className="text-muted-foreground text-sm leading-relaxed line-clamp-2">
-                  {job.description}
-                </p>
-              </button>
-            ))}
-          </div>
+                  <p className="text-muted-foreground text-sm leading-relaxed line-clamp-2">
+                    {job.description}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      {selected ? <JobModal job={selected} onClose={() => setSelected(null)} /> : null}
+      {selected ? <JobModal job={selected} onClose={() => setSelectedId(null)} /> : null}
     </>
   );
 }

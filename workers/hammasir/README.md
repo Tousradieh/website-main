@@ -80,6 +80,14 @@ Site env (repo root `.env.local` + GitHub Actions secret):
 NEXT_PUBLIC_HAMMASIR_API_URL=https://tousradieh-hammasir.YOUR_SUBDOMAIN.workers.dev
 ```
 
+## Website job postings
+
+Open `/hammasir/admin` and select «آگهی‌های شغلی» to publish, edit, close, or reopen a posting.
+The public `/careers` page reads published jobs from the Worker on each page load.
+For the first release, apply `npm run db:migrate` to seed the two existing Mashhad postings,
+then run `npm run deploy` before deploying the Pages build. Subsequent job changes take effect
+without rebuilding the site.
+
 ## Starter data
 
 - `seed.sql` (safe to re-run): 15 sample units/sites, 8 weekly quizzes (month 1 basics,

@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { BookOpenCheck, ClipboardCheck, Compass, Database, Gift, LayoutDashboard, Loader2, LogOut, Trash2 } from 'lucide-react';
+import { BookOpenCheck, Briefcase, ClipboardCheck, Compass, Database, Gift, LayoutDashboard, Loader2, LogOut, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formFieldClass } from '@/lib/form-ui';
 import { cn } from '@/lib/utils';
@@ -26,6 +26,7 @@ import ActivityForm from './ActivityForm';
 import CapstoneReview from './CapstoneReview';
 import ClaimReview from './ClaimReview';
 import AdminMissions from './AdminMissions';
+import AdminJobs from './AdminJobs';
 import AdminPeople from './AdminPeople';
 import AdminPersonnel from './AdminPersonnel';
 import AdminStore from './AdminStore';
@@ -43,6 +44,7 @@ const ADMIN_SECTIONS = [
   { id: 'approvals', label: 'تأییدها', icon: ClipboardCheck },
   { id: 'content', label: 'دوره‌ها و کوییزها', icon: BookOpenCheck },
   { id: 'store', label: 'جوایز و قرعه‌کشی', icon: Gift },
+  { id: 'jobs', label: 'آگهی‌های شغلی', icon: Briefcase },
 ] as const;
 
 const RECORD_SECTIONS = [
@@ -182,7 +184,7 @@ function AdminWorkspace({ token, onSignOut, onSessionExpired }: {
             <LogOut aria-hidden="true" /> خروج
           </Button>
         </div>
-        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="بخش‌های پنل مدیریت">
+        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" aria-label="بخش‌های پنل مدیریت">
           {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => navigate(id)} aria-current={section === id ? 'page' : undefined}
               className={cn(
@@ -208,6 +210,7 @@ function AdminWorkspace({ token, onSignOut, onSessionExpired }: {
       </div>
 
       {section === 'strategy' ? <Explorer hash={hash} access={{ token, onExpired: onSessionExpired, admin: true }} /> : null}
+      {section === 'jobs' ? <AdminJobs token={token} onSessionExpired={onSessionExpired} /> : null}
 
       {section === 'dashboard' ? (
         <>

@@ -4,7 +4,6 @@ export { stats } from './stats';
 export { services } from './services';
 export { projects, getProjectById } from './projects';
 export { teamHasImage, teamMembers } from './team';
-export { jobPositions } from './jobs';
 export {
   facilityCategories,
   facilityTypeLabels,

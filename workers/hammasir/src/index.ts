@@ -5,6 +5,7 @@ import * as campaign from './campaign';
 import * as engagement from './engagement';
 import { CAMPAIGN_PAUSED, readFeatures, saveFeature, STRATEGY_PAUSED } from './features';
 import { campaignStatus, corsHeaders, ERRORS, HttpError, json, MAX_ADMIN_BODY_BYTES, readJson, type Env } from './http';
+import * as jobs from './jobs';
 import * as learning from './learning';
 import * as records from './records';
 import { leaderboard, peoplePoints } from './points';
@@ -21,6 +22,7 @@ async function route(env: Env, request: Request): Promise<unknown> {
   if (method === 'POST' && pathname === '/api/login') return login(env, request, await readFeatures(env));
   if (method === 'POST' && pathname === '/api/logout') return logout(env, request);
 
+  if (method === 'GET' && pathname === '/api/jobs') return jobs.listJobs(env);
   if (pathname.startsWith('/api/admin/')) return routeAdmin(env, request, method, pathname);
   if (!pathname.startsWith('/api/')) throw new HttpError(404, ERRORS.notFound);
 
@@ -105,7 +107,12 @@ async function routeAdmin(env: Env, request: Request, method: string, pathname: 
   if (method === 'GET' && pathname === '/api/admin/people') return { ok: true, people: await peoplePoints(env) };
   if (method === 'GET' && pathname === '/api/admin/employees') return records.listEmployees(env);
   if (method === 'GET' && pathname === '/api/admin/missions') return records.listMissions(env, new URL(request.url).searchParams);
+  if (method === 'GET' && pathname === '/api/admin/jobs') return jobs.listAdminJobs(env);
   if (method !== 'POST') throw new HttpError(404, ERRORS.notFound);
+
+  if (pathname === '/api/admin/jobs') return jobs.createJob(env, request);
+  if ((match = pathname.match(/^\/api\/admin\/jobs\/([a-z0-9-]+)\/save$/))) return jobs.editJob(env, request, match[1]);
+  if ((match = pathname.match(/^\/api\/admin\/jobs\/([a-z0-9-]+)\/status$/))) return jobs.setJobStatus(env, request, match[1]);
 
   if (pathname === '/api/admin/teams/save') return records.saveTeam(env, request);
   if ((match = pathname.match(/^\/api\/admin\/teams\/([a-z0-9-]+)\/delete$/))) return records.deleteTeam(env, match[1]);

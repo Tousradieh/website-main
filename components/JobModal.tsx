@@ -16,7 +16,7 @@ export default function JobModal({ job, onClose }: JobModalProps) {
     <Modal
       onClose={onClose}
       labelledBy="job-modal-title"
-      className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-card rounded-2xl border border-border shadow-2xl"
+      className="w-full max-w-2xl max-h-[90vh] overflow-y-auto wrap-anywhere bg-card rounded-2xl border border-border shadow-2xl"
     >
       <button
         type="button"
@@ -65,13 +65,13 @@ export default function JobModal({ job, onClose }: JobModalProps) {
           </p>
         </div>
 
-        {job.responsibilitySections.map(({ title, items }) => (
-          <section key={title} className="mb-6">
+        {job.responsibilitySections.map(({ title, items }, index) => (
+          <section key={index} className="mb-6">
             <h3 className="font-heading font-bold text-brand-900 text-lg mb-3">
               {title}
             </h3>
             <ul className="list-disc ps-5 space-y-2 text-sm text-muted-foreground leading-relaxed">
-              {items.map((item) => <li key={item}>{item}</li>)}
+              {items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
             </ul>
           </section>
         ))}
@@ -81,8 +81,8 @@ export default function JobModal({ job, onClose }: JobModalProps) {
             شرایط و مهارت‌های لازم
           </h3>
           <ul className="flex flex-col gap-3">
-            {job.requirements.map((req) => (
-              <li key={req} className="flex items-start gap-3 text-sm text-muted-foreground">
+            {job.requirements.map((req, index) => (
+              <li key={index} className="flex items-start gap-3 text-sm text-muted-foreground">
                 <CheckCircle2
                   size={16}
                   className="text-brand-500 flex-shrink-0 mt-0.5"
@@ -99,7 +99,7 @@ export default function JobModal({ job, onClose }: JobModalProps) {
               نرم‌افزارها
             </h3>
             <ul className="list-disc ps-5 space-y-2 text-sm text-muted-foreground leading-relaxed">
-              {job.software.map((item) => <li key={item}>{item}</li>)}
+              {job.software.map((item, index) => <li key={index}>{item}</li>)}
             </ul>
           </section>
         )}

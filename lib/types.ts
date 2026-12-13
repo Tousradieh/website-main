@@ -61,6 +61,12 @@ export interface JobPosition {
   software?: string[];
 }
 
+export type JobStatus = 'published' | 'closed';
+
+export interface AdminJobPosition extends JobPosition {
+  status: JobStatus;
+}
+
 /** Production unit kinds shown on the facilities page. */
 export type FacilityType = 'quarry' | 'crusher' | 'asphalt' | 'batching';
 
