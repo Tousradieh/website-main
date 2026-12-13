@@ -33,7 +33,7 @@ export default function JobModal({ job, onClose }: JobModalProps) {
         </span>
         <h2
           id="job-modal-title"
-          className="text-white font-heading font-black text-2xl md:text-3xl text-balance"
+          className="text-white font-heading font-black text-2xl md:text-3xl text-balance pe-5"
         >
           {job.title}
         </h2>
@@ -42,10 +42,12 @@ export default function JobModal({ job, onClose }: JobModalProps) {
             <MapPin size={14} className="text-accent flex-shrink-0" />
             {job.location}
           </span>
-          <span className="flex items-center gap-1.5">
-            <Clock size={14} className="text-accent flex-shrink-0" />
-            {job.type}
-          </span>
+          {job.type && (
+            <span className="flex items-center gap-1.5">
+              <Clock size={14} className="text-accent flex-shrink-0" />
+              {job.type}
+            </span>
+          )}
           <span className="flex items-center gap-1.5">
             <Briefcase size={14} className="text-accent flex-shrink-0" />
             {job.department}
@@ -63,6 +65,17 @@ export default function JobModal({ job, onClose }: JobModalProps) {
           </p>
         </div>
 
+        {job.responsibilitySections.map(({ title, items }) => (
+          <section key={title} className="mb-6">
+            <h3 className="font-heading font-bold text-brand-900 text-lg mb-3">
+              {title}
+            </h3>
+            <ul className="list-disc ps-5 space-y-2 text-sm text-muted-foreground leading-relaxed">
+              {items.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </section>
+        ))}
+
         <div className="mb-8">
           <h3 className="font-heading font-bold text-brand-900 text-lg mb-3">
             شرایط و مهارت‌های لازم
@@ -79,6 +92,17 @@ export default function JobModal({ job, onClose }: JobModalProps) {
             ))}
           </ul>
         </div>
+
+        {job.software && (
+          <section className="mb-8">
+            <h3 className="font-heading font-bold text-brand-900 text-lg mb-3">
+              نرم‌افزارها
+            </h3>
+            <ul className="list-disc ps-5 space-y-2 text-sm text-muted-foreground leading-relaxed">
+              {job.software.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </section>
+        )}
 
         <Button
           nativeButton={false}

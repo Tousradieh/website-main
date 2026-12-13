@@ -54,9 +54,11 @@ export interface JobPosition {
   title: string;
   department: string;
   location: string;
-  type: string;
+  type?: string;
   description: string;
+  responsibilitySections: { title: string; items: string[] }[];
   requirements: string[];
+  software?: string[];
 }
 
 /** Production unit kinds shown on the facilities page. */

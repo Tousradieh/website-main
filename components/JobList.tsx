@@ -68,10 +68,12 @@ export default function JobList() {
                     <MapPin size={12} className="text-brand-400 flex-shrink-0" />
                     {job.location}
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <Clock size={12} className="text-brand-400 flex-shrink-0" />
-                    {job.type}
-                  </span>
+                  {job.type && (
+                    <span className="flex items-center gap-1.5">
+                      <Clock size={12} className="text-brand-400 flex-shrink-0" />
+                      {job.type}
+                    </span>
+                  )}
                   <span className="flex items-center gap-1.5">
                     <Briefcase size={12} className="text-brand-400 flex-shrink-0" />
                     {job.department}
