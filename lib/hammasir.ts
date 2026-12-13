@@ -31,6 +31,17 @@ export interface CampaignStatus {
   ended: boolean;
 }
 
+export interface PortalFeatures {
+  campaign: boolean;
+  strategy: boolean;
+}
+
+export interface PortalAccess {
+  features: PortalFeatures;
+  canAccessGuide: boolean;
+  isManager: boolean;
+}
+
 export interface TeamStanding {
   id: string;
   name: string;

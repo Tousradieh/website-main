@@ -1,39 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
-import { hammasirApi, type ApiResult } from '@/lib/hammasir';
+import { hammasirApi } from '@/lib/hammasir';
 
 /** Loads a GET endpoint of the campaign API; a 401 calls onSessionExpired. */
-export function useHammasirData<T>(path: string, token?: string, onSessionExpired?: () => void) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const apply = useCallback(
-    (result: ApiResult<T>) => {
-      if (result.ok) {
-        setData(result);
-        setError(null);
-      } else if (result.status === 401 && onSessionExpired) {
-        onSessionExpired();
-      } else {
-        setError(result.error);
-      }
-    },
-    [onSessionExpired],
-  );
+export function useHammasirData<T>(path: string, token?: string, onSessionExpired?: () => void, revision?: number) {
+  const [result, setResult] = useState<{ path: string; token?: string; data: T | null; error: string | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    void hammasirApi<T>(path, { token }).then((result) => {
-      if (active) apply(result);
+    void hammasirApi<T>(path, { token }).then((response) => {
+      if (!active) return;
+      if (response.ok) setResult({ path, token, data: response, error: null });
+      else if (response.status === 401 && onSessionExpired) onSessionExpired();
+      else setResult((previous) => ({
+        path,
+        token,
+        data: previous?.path === path && previous.token === token ? previous.data : null,
+        error: response.error,
+      }));
     });
     return () => {
       active = false;
     };
-  }, [path, token, apply]);
+  }, [path, token, onSessionExpired, attempt, revision]);
 
+  const current = result?.path === path && result.token === token ? result : null;
   const reload = useCallback(() => {
-    setError(null);
-    void hammasirApi<T>(path, { token }).then(apply);
-  }, [path, token, apply]);
-
-  return { data, error, reload };
+    setResult((previous) => previous?.error ? { ...previous, error: null } : previous);
+    setAttempt((value) => value + 1);
+  }, []);
+  return { data: current?.data ?? null, error: current?.error ?? null, reload };
 }

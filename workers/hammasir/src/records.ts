@@ -148,17 +148,27 @@ export async function deleteEmployee(env: Env, code: string) {
 
 // ---------- mission points ----------
 
-export async function listMissions(env: Env) {
+export async function listMissions(env: Env, params: URLSearchParams) {
+  const paginated = params.has('before');
+  const cursor = params.get('before') ?? '';
+  const before = cursor === '' ? null : Number(cursor);
+  if (before !== null && (!/^\d+$/.test(cursor) || !Number.isSafeInteger(before) || before < 1)) {
+    throw new HttpError(400, ERRORS.badRequest);
+  }
+  const pageSize = 25;
   const { results } = await env.DB.prepare(
     `SELECT m.id, m.employee_code AS employeeCode, e.name AS employeeName, m.team_id AS teamId, t.name AS teamName,
        m.week, m.points, m.note, m.created_at AS createdAt
      FROM mission_points m
      LEFT JOIN employees e ON e.code = m.employee_code
      LEFT JOIN teams t ON t.id = m.team_id
+     ${before === null ? '' : 'WHERE m.id < ?'}
      ORDER BY m.id DESC
-     LIMIT 500`,
-  ).all();
-  return { ok: true, missions: results };
+     LIMIT ?`,
+  ).bind(...(before === null ? [] : [before]), paginated ? pageSize + 1 : 500).all<{ id: number }>();
+  if (!paginated) return { ok: true, missions: results };
+  const missions = results.slice(0, pageSize);
+  return { ok: true, missions, nextBefore: results.length > pageSize ? missions[pageSize - 1].id : null };
 }
 
 /** Add (no id) or edit (id) one mission entry for a person or a whole unit. */

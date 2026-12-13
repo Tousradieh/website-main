@@ -17,19 +17,23 @@ const views = [
 export default function Explorer({ hash, access }: { hash: string; access: Access }) {
   const route = parseRoute(hash);
   const [denied, setDenied] = useState(false);
-  const onDenied = useCallback(() => setDenied(true), []);
+  const refreshAccess = access.onDenied;
+  const onDenied = useCallback(() => {
+    setDenied(true);
+    refreshAccess?.();
+  }, [refreshAccess]);
   const scopedAccess = { ...access, onDenied };
   return (
     <section className="strategy-explorer" dir="rtl" aria-label="استراتژی سازمان">
       {denied ? (
         <p role="alert">مجوز مشاهده این نسخه استراتژی را ندارید.</p>
       ) : (
-        <Load<{ graph: Graph }> key={route.view} path="/api/strategy/graph" access={scopedAccess}>
+        <Load<{ graph: Graph }> key={route.view} path="/graph" access={scopedAccess}>
           {({ graph: g }) => (
             <>
               <header className="st-header">
                 <div>
-                  <p>هم‌مسیر توس / استراتژی سازمان</p>
+                  <p>{access.admin ? 'مدیریت / راهنمای استراتژی' : 'استراتژی سازمان'}</p>
                   <h2>{views.find(([id]) => id === route.view)?.[1] ?? 'استراتژی سازمان'}</h2>
                 </div>
                 <div className="st-version">

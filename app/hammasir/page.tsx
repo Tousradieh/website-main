@@ -15,10 +15,10 @@ export default function HammasirPage() {
   return (
     <>
       <PageHeader
-        ariaLabel="سربرگ کمپین هم‌مسیر توس"
+        ariaLabel="سربرگ پرتال پرسنل"
         eyebrow="ویژه پرسنل"
         title={HAMMASIR_NAME}
-        description="روزی پنج دقیقه؛ یاد بگیرید، ماموریت انجام دهید و برای کارگاه خود رادکوین جمع کنید."
+        description="دسترسی پرسنل به برنامه‌ها و منابع سازمانی"
       />
       <section className="py-10 md:py-16 bg-background">
         <div className="max-w-3xl has-[.strategy-explorer]:max-w-[96rem] mx-auto px-4 sm:px-6">

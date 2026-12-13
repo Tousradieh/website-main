@@ -56,7 +56,7 @@ export function Sources({
     </details>
   );
 }
-export type Access = { token: string; onExpired: () => void; onDenied?: () => void };
+export type Access = { token: string; onExpired: () => void; onDenied?: () => void; admin?: boolean };
 export function Load<T>({
   path,
   access,
@@ -66,12 +66,13 @@ export function Load<T>({
   access: Access;
   children: (data: T) => ReactNode;
 }) {
-  const { token, onExpired, onDenied } = access;
+  const { token, onExpired, onDenied, admin } = access;
+  const endpoint = (admin ? '/api/admin/strategy' : '/api/strategy') + path;
   const [result, setResult] = useState<{ path: string; token: string; data?: T; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    void hammasirApi<T>(path, { token }).then((r) => {
+    void hammasirApi<T>(endpoint, { token }).then((r) => {
       if (!live) return;
       if (r.ok) setResult({ path, token, data: r });
       else if (r.status === 401) onExpired();
@@ -81,7 +82,7 @@ export function Load<T>({
     return () => {
       live = false;
     };
-  }, [path, token, onExpired, onDenied, attempt]);
+  }, [endpoint, path, token, onExpired, onDenied, attempt]);
   if (result?.path !== path || result.token !== token) return <p role="status">در حال دریافت اطلاعات…</p>;
   if (result.error || !result.data)
     return (
@@ -101,6 +102,6 @@ export function Load<T>({
 }
 export function detailPath(kind: string, id: string, version: string) {
   return (
-    '/api/strategy/' + kind + (id ? '/' + encodeURIComponent(id) : '') + '?version=' + encodeURIComponent(version)
+    '/' + kind + (id ? '/' + encodeURIComponent(id) : '') + '?version=' + encodeURIComponent(version)
   );
 }

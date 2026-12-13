@@ -8,9 +8,10 @@ import { hammasirApi } from '@/lib/hammasir';
 
 interface LoginFormProps {
   onSignIn: (token: string) => void;
+  onUnavailable?: () => void;
 }
 
-export default function LoginForm({ onSignIn }: LoginFormProps) {
+export default function LoginForm({ onSignIn, onUnavailable }: LoginFormProps) {
   const [code, setCode] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,6 +29,7 @@ export default function LoginForm({ onSignIn }: LoginFormProps) {
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
+      if (result.status === 403) onUnavailable?.();
       return;
     }
     onSignIn(result.token);

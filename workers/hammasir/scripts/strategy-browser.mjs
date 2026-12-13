@@ -17,6 +17,8 @@ async function admin(path, body) {
   });
   assert.equal(r.status, 200, 'local admin ' + path);
 }
+await admin('features', { feature: 'campaign', enabled: false });
+await admin('features', { feature: 'strategy', enabled: false });
 await admin('teams/save', { id: 'strategy-qa', name: 'واحد آزمایش' });
 const employee = { code: 'strategy-qa', name: 'بازبین آزمایشی', teamId: 'strategy-qa', isManager: false };
 const all = await (
@@ -100,6 +102,26 @@ async function until(expression, label) {
 async function resize(width, height) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 }
+async function clickButton(label, scope = 'body') {
+  const clicked = await evaluate(`(() => {
+    const buttons = document.querySelectorAll(${JSON.stringify(scope)} + ' button');
+    const button = Array.from(buttons).find(b => b.getClientRects().length && (b.textContent.trim() === ${JSON.stringify(label)} || b.getAttribute('aria-label') === ${JSON.stringify(label)}));
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert.ok(clicked, 'clickable button ' + label);
+}
+async function fill(selector, value) {
+  await evaluate(`document.querySelector(${JSON.stringify(selector)}).select()`);
+  await send('Input.insertText', { text: value });
+}
+async function loginEmployee() {
+  await until("!!document.querySelector('#hammasir-code')", 'employee login');
+  await fill('#hammasir-code', employee.code);
+  await fill('#hammasir-pin', '539271');
+  await clickButton('ورود', 'form');
+}
 async function key(keyName, code = keyName) {
   for (const type of ['keyDown', 'keyUp'])
     await send('Input.dispatchKeyEvent', {
@@ -126,18 +148,49 @@ try {
   await send('Runtime.enable');
   await send('Page.enable');
   await resize(1440, 1000);
+  await send('Page.navigate', { url: site + '#strategy/map' });
+  await until("document.body.innerText.includes('دسترسی پرسنل فعلاً غیرفعال است')", 'closed employee portal');
+  assert.equal(await evaluate("!!document.querySelector('#hammasir-code')"), false);
+  await clickButton('پنل کارکنان');
+  await until("!!document.querySelector('a[href*=tousradieh][href*=auto]')", 'employee menu opens');
+  assert.equal(await evaluate("!!document.querySelector('a[href^=\"/hammasir\"]')"), false);
+
+  await send('Page.navigate', { url: site + '/admin' });
+  await until("!!document.querySelector('#admin-password')", 'admin sign-in while paused');
+  await fill('#admin-password', adminToken);
+  await clickButton('ورود');
+  await until("document.querySelectorAll('[role=switch][aria-checked=false]').length===2", 'both admin switches off');
+  await clickButton('راهنمای استراتژی');
+  await until("document.querySelectorAll('[data-objective]').length===25", 'admin preview while paused');
+  await evaluate("document.querySelector('.st-tabs a[href*=overview]').click()");
+  await until("!!document.querySelector('.st-statement')", 'admin preview overview');
+  await clickButton('داشبورد');
+  await evaluate("document.querySelector('[aria-labelledby=access-strategy]').click()");
+  await until("document.querySelector('[aria-labelledby=access-strategy]').getAttribute('aria-checked')==='true'", 'enable guide in admin');
+  assert.equal(await evaluate("document.querySelector('[aria-labelledby=access-campaign]').getAttribute('aria-checked')"), 'false');
+  await clickButton('پنل کارکنان');
+  await until("!!document.querySelector('a[href=\"/hammasir#strategy/map\"]')", 'guide-only employee menu');
+  await clickButton('پنل کارکنان');
+
+  await admin('employees/save', { ...employee, strategyReviewer: true });
+  await send('Page.navigate', { url: site });
+  await loginEmployee();
+  await until("document.querySelectorAll('[data-objective]').length===25", 'guide-only login opens map');
+  assert.equal(await evaluate("Array.from(document.querySelectorAll('#hammasir-app > div > nav button')).length"), 1);
+  await clickButton('خروج');
+  await until("!!document.querySelector('#hammasir-code')", 'guide-only logout');
+  await admin('employees/save', { ...employee, strategyReviewer: false });
+
+  await send('Page.navigate', { url: site + '/admin' });
+  await until("!!document.querySelector('[aria-labelledby=access-campaign]')", 'return to access settings');
+  await evaluate("document.querySelector('[aria-labelledby=access-campaign]').click()");
+  await until("document.querySelectorAll('[role=switch][aria-checked=true]').length===2", 'enable campaign in admin');
+
   const nav = await send('Page.navigate', { url: site + '#strategy/map' });
   assert.ok(!nav.errorText, nav.errorText);
   await until("!!document.querySelector('#hammasir-code')", 'existing login');
   assert.equal(await evaluate("!!document.querySelector('.strategy-explorer')"), false);
-  for (const [id, value] of [
-    ['code', employee.code],
-    ['pin', '539271'],
-  ]) {
-    await evaluate(`document.querySelector('#hammasir-${id}').focus()`);
-    await send('Input.insertText', { text: value });
-  }
-  await evaluate("document.querySelector('form button[type=submit]').click()");
+  await loginEmployee();
   await until(
     "document.body.innerText.includes('مجوز مشاهده این نسخه استراتژی را ندارید')",
     'ungranted deep link',
@@ -225,12 +278,60 @@ try {
   await evaluate("document.querySelector('.st-list-view button').click()");
   await until("!!document.querySelector('dialog h3')", 'mobile detail');
   await key('Escape');
+
+  await send('Page.navigate', { url: site + '/admin' });
+  await until("document.querySelectorAll('[role=switch][aria-checked=true]').length===2", 'admin settings persist after navigation');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'admin dashboard fits 320px');
+  await clickButton('اطلاعات پایه');
+  await until("!!document.querySelector('[aria-label=\"جدول واحدها و کارگاه‌ها\"]')", 'responsive units table');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'records fit 320px');
+  await evaluate("document.querySelector('[aria-label=\"جزئیات واحد آزمایش\"]').focus()");
+  await key('Enter');
+  await until("!!document.querySelector('dialog[open] h3')", 'unit details open by keyboard');
+  await key('Tab');
+  assert.ok(await evaluate("document.querySelector('dialog').contains(document.activeElement)"));
+  await key('Escape');
+  await until("!document.querySelector('dialog[open]')", 'unit details close by keyboard');
+  assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), 'جزئیات واحد آزمایش');
+
+  await clickButton('پرسنل');
+  await until("!!document.querySelector('[aria-label=\"جستجوی پرسنل\"]')", 'personnel search');
+  await fill('[aria-label="جستجوی پرسنل"]', employee.code);
+  await clickButton('جزئیات بازبین آزمایشی');
+  await until("!!document.querySelector('dialog[open] input[readonly]')", 'personnel details');
+  await evaluate('window.confirm = () => true');
+  await clickButton('رمز جدید', 'dialog');
+  await until("!!document.querySelector('dialog [role=alert]')", 'one-time replacement PIN');
+  await key('Escape');
+  await until("!document.querySelector('dialog[open]')", 'close personnel details');
+
+  await clickButton('ورود گروهی');
+  await until("!!document.querySelector('textarea[aria-label=\"ردیف‌های امتیاز ماموریت‌ها\"]')", 'mission import form');
+  await fill('textarea[aria-label="ردیف‌های امتیاز ماموریت‌ها"]', 'team:strategy-qa,1,7,browser import check');
+  await evaluate("document.querySelector('textarea[aria-label=\"ردیف‌های امتیاز ماموریت‌ها\"]').closest('section').querySelector('button').click()");
+  await until("document.body.innerText.includes('۱ ردیف ثبت شد')", 'mission import completes');
+  await clickButton('امتیاز مأموریت‌ها');
+  await until("document.querySelector('[aria-label=\"جدول امتیاز مأموریت‌ها\"]')?.innerText.includes('browser import check')", 'mission list refreshes after import');
+  await evaluate("Array.from(document.querySelectorAll('tr')).find(row => row.textContent.includes('browser import check')).querySelector('button').click()");
+  await until("!!document.querySelector('dialog[open] input[type=number]')", 'mission details');
+  await fill('dialog input[type=number]', '0');
+  await clickButton('ذخیره امتیاز', 'dialog');
+  await until("document.querySelector('dialog [role=alert]')?.textContent.includes('امتیاز نامعتبر است')", 'mission error stays in dialog');
+  assert.equal(await evaluate("document.querySelector('dialog input[type=number]').value"), '0');
+  await fill('dialog input[type=number]', '12');
+  await clickButton('ذخیره امتیاز', 'dialog');
+  await until("!document.querySelector('dialog[open]') && Array.from(document.querySelectorAll('tr')).some(r=>r.textContent.includes('browser import check') && r.textContent.includes('۱۲'))", 'corrected mission score refreshes');
+  await evaluate("Array.from(document.querySelectorAll('tr')).find(row => row.textContent.includes('browser import check')).querySelector('button').click()");
+  await clickButton('حذف امتیاز', 'dialog');
+  await until("!document.querySelector('dialog[open]') && !document.body.innerText.includes('browser import check')", 'mission deleted from list');
   assert.deepEqual(errors, []);
   console.log(
-    'Browser passed: login, permission, deep link, 25 nodes, keyboard and focus, search, fullscreen, story, unit activity, history, 320px list and dialog, console.',
+    'Browser passed: employee menus and permissions, admin preview and switches, strategy navigation, 320px tables and dialogs, PIN reset, CSV refresh and mission editing.',
   );
 } finally {
   await admin('employees/strategy-qa/delete', {});
+  await admin('features', { feature: 'campaign', enabled: false });
+  await admin('features', { feature: 'strategy', enabled: false });
   if (chrome.exitCode === null && chrome.signalCode === null) {
     const stopped = new Promise((resolve) => chrome.once('close', resolve));
     await send('Browser.close', {}, null).catch(() => chrome.kill());

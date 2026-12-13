@@ -47,6 +47,12 @@ Quiz options are shuffled deterministically per question, so editing a question'
 options changes the served order; do that between campaigns, not mid-week.
 After editing content run `npm run check:curriculum`.
 
+## Employee access
+
+The dashboard at `/hammasir/admin` has independent switches for the Hammasir campaign and the strategy guide. Migration 0005 starts both switches off, including on an existing database. Apply it before releasing the updated Worker. The admin panel stays available while employee access is off.
+
+The campaign switch controls employee access to the campaign and its learning tracks. The guide switch controls the Strategy Explorer. Authorized employees can sign in to the guide while the campaign is paused. Existing accounts, campaign dates, and progress are preserved when either switch is turned off.
+
 ## Setup (once)
 
 ```bash
@@ -96,11 +102,10 @@ now stored hashed).
 
 ## Admin data tables
 
-The «واحدها، پرسنل و امتیازها» tab of `/hammasir/admin` has tables to add, edit and delete
-units/sites, personnel and mission points one by one. Adding a person generates a random
+The «اطلاعات پایه» section of `/hammasir/admin` has separate tables for units/sites, personnel, and mission points. Open a row's details to edit or delete it. The mission table includes older records through pagination. Adding a person generates a random
 6-digit PIN (or uses one you type) and shows it once; the key button on a row makes a new
 PIN, unlocks the account and signs the person out everywhere. Deleting a person removes all
-their points and submissions. CSV imports below remain for bulk loads.
+their points and submissions. Use «ورود گروهی» for CSV imports.
 
 ## Admin imports (paste from Excel or CSV, header row optional)
 

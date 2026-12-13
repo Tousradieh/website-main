@@ -1,20 +1,24 @@
-import { strategyRead } from './strategy';
+import { canViewStrategy, STRATEGY_DENIED, strategyRead } from './strategy';
 import * as admin from './admin';
 import { login, logout, requireAdmin, requireEmployee } from './auth';
 import * as campaign from './campaign';
 import * as engagement from './engagement';
+import { CAMPAIGN_PAUSED, readFeatures, saveFeature, STRATEGY_PAUSED } from './features';
 import { campaignStatus, corsHeaders, ERRORS, HttpError, json, MAX_ADMIN_BODY_BYTES, readJson, type Env } from './http';
 import * as learning from './learning';
 import * as records from './records';
 import { leaderboard, peoplePoints } from './points';
 
 const ADMIN: learning.Reviewer = { kind: 'admin' };
+const EMPLOYEE_STRATEGY = '/api/strategy/';
+const ADMIN_STRATEGY = '/api/admin/strategy/';
 
 async function route(env: Env, request: Request): Promise<unknown> {
   const { pathname } = new URL(request.url);
   const method = request.method;
 
-  if (method === 'POST' && pathname === '/api/login') return login(env, request);
+  if (method === 'GET' && pathname === '/api/status') return { ok: true, features: await readFeatures(env) };
+  if (method === 'POST' && pathname === '/api/login') return login(env, request, await readFeatures(env));
   if (method === 'POST' && pathname === '/api/logout') return logout(env, request);
 
   if (pathname.startsWith('/api/admin/')) return routeAdmin(env, request, method, pathname);
@@ -22,10 +26,20 @@ async function route(env: Env, request: Request): Promise<unknown> {
 
   // Everything below is for signed-in personnel only.
   const employee = await requireEmployee(env, request);
-  if (pathname.startsWith('/api/strategy/')) return strategyRead(employee, request);
+  const features = await readFeatures(env);
+  const canAccessGuide = features.strategy && canViewStrategy(employee);
+  if (method === 'GET' && pathname === '/api/access') {
+    return { ok: true, features, canAccessGuide, isManager: employee.is_manager === 1 };
+  }
+  if (pathname.startsWith(EMPLOYEE_STRATEGY)) {
+    if (!features.strategy) throw new HttpError(403, STRATEGY_PAUSED);
+    if (!canAccessGuide) throw new HttpError(403, STRATEGY_DENIED);
+    return strategyRead(request, EMPLOYEE_STRATEGY);
+  }
+  if (!features.campaign) throw new HttpError(403, CAMPAIGN_PAUSED);
   let match: RegExpMatchArray | null;
 
-  if (method === 'GET' && pathname === '/api/me') return campaign.me(env, employee);
+  if (method === 'GET' && pathname === '/api/me') return campaign.me(env, employee, canAccessGuide);
   if (method === 'GET' && pathname === '/api/leaderboard') {
     return { ok: true, teams: await leaderboard(env), campaign: campaignStatus(env) };
   }
@@ -80,12 +94,17 @@ async function route(env: Env, request: Request): Promise<unknown> {
 
 async function routeAdmin(env: Env, request: Request, method: string, pathname: string): Promise<unknown> {
   await requireAdmin(env, request);
+  if (pathname.startsWith(ADMIN_STRATEGY)) return strategyRead(request, ADMIN_STRATEGY);
   let match: RegExpMatchArray | null;
 
   if (method === 'GET' && pathname === '/api/admin/overview') return admin.overview(env);
+  if (pathname === '/api/admin/features') {
+    if (method === 'GET') return { ok: true, features: await readFeatures(env) };
+    if (method === 'POST') return saveFeature(env, request);
+  }
   if (method === 'GET' && pathname === '/api/admin/people') return { ok: true, people: await peoplePoints(env) };
   if (method === 'GET' && pathname === '/api/admin/employees') return records.listEmployees(env);
-  if (method === 'GET' && pathname === '/api/admin/missions') return records.listMissions(env);
+  if (method === 'GET' && pathname === '/api/admin/missions') return records.listMissions(env, new URL(request.url).searchParams);
   if (method !== 'POST') throw new HttpError(404, ERRORS.notFound);
 
   if (pathname === '/api/admin/teams/save') return records.saveTeam(env, request);

@@ -1,4 +1,6 @@
 import type { Department } from './curriculum';
+import { PORTAL_PAUSED, type PortalFeatures } from './features';
+import { canViewStrategy, STRATEGY_DENIED } from './strategy';
 import {
   bearer,
   clientIp,
@@ -79,7 +81,8 @@ async function recordFailure(env: Env, key: string, limit: number) {
 
 // ---------- personnel ----------
 
-export async function login(env: Env, request: Request) {
+export async function login(env: Env, request: Request, features: PortalFeatures) {
+  if (!features.campaign && !features.strategy) throw new HttpError(403, PORTAL_PAUSED);
   const ipKey = `login:${clientIp(request)}`;
   await assertNotThrottled(env, ipKey);
 
@@ -89,10 +92,10 @@ export async function login(env: Env, request: Request) {
   if (!code || !pin) throw new HttpError(400, MESSAGES.badLogin);
 
   const employee = await env.DB.prepare(
-    'SELECT code, pin_hash, failed_logins, locked_until FROM employees WHERE code = ?',
+    'SELECT pin_hash, failed_logins, locked_until, strategy_reviewer, is_manager FROM employees WHERE code = ?',
   )
     .bind(code)
-    .first<{ code: string; pin_hash: string; failed_logins: number; locked_until: number }>();
+    .first<Pick<Employee, 'strategy_reviewer' | 'is_manager'> & { pin_hash: string; failed_logins: number; locked_until: number }>();
 
   const now = Date.now();
   if (employee && employee.locked_until > now) throw new HttpError(429, MESSAGES.locked);
@@ -109,6 +112,8 @@ export async function login(env: Env, request: Request) {
       .run();
     throw new HttpError(lock ? 429 : 401, lock ? MESSAGES.locked : MESSAGES.badLogin);
   }
+
+  if (!features.campaign && !canViewStrategy(employee)) throw new HttpError(403, STRATEGY_DENIED);
 
   const token = randomToken();
   await env.DB.batch([

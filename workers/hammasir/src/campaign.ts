@@ -1,4 +1,3 @@
-import { canViewStrategy } from './strategy';
 import type { Employee } from './auth';
 import { campaignStatus, cleanText, ERRORS, HttpError, readJson, type Env } from './http';
 import { TRACKS } from './curriculum';
@@ -29,7 +28,7 @@ const SHARED_OPERATIONAL_TASKS = [
   'ثبت آزمایشی و بدون خطای گزارش‌های کارگاهی و واحدی در سامانه.',
 ];
 
-export async function me(env: Env, employee: Employee) {
+export async function me(env: Env, employee: Employee, canViewStrategy: boolean) {
   const unitTrack = TRACKS.find((track) => track.audience === employee.department);
   const [points, history, teams, pending, messages] = await Promise.all([
     wallet(env, employee.code, employee.team_id),
@@ -60,7 +59,7 @@ export async function me(env: Env, employee: Employee) {
       teamName: employee.team_name,
       department: employee.department,
       isManager: employee.is_manager === 1,
-      canViewStrategy: canViewStrategy(employee),
+      canViewStrategy,
       jobTitle: employee.job_title,
       mobile: employee.mobile,
     },

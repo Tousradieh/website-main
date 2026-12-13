@@ -51,12 +51,13 @@ export function corsHeaders(env: Pick<Env, 'ALLOWED_ORIGIN'>, request: Request):
 }
 
 export function json(env: Env, request: Request, body: unknown, status = 200): Response {
+  const { pathname } = new URL(request.url);
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
-      ...(new URL(request.url).pathname.startsWith('/api/strategy/') && {
+      ...((pathname.startsWith('/api/strategy/') || pathname.startsWith('/api/admin/strategy/')) && {
         'Cache-Control': 'private, no-store',
         'X-Robots-Tag': 'noindex, nofollow',
       }),

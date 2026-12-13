@@ -1,6 +1,8 @@
 import type { RefObject } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { EMPLOYEE_PORTAL_LINKS } from '@/lib/constants';
+import { useHammasirData } from '@/hooks/useHammasirData';
+import type { PortalFeatures } from '@/lib/hammasir';
 import { cn } from '@/lib/utils';
 
 interface EmployeeMenuProps {
@@ -52,23 +54,33 @@ export default function EmployeeMenu({
               : 'mt-1 space-y-1 rounded-md bg-brand-800 p-2',
           )}
         >
-          {EMPLOYEE_PORTAL_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              {...(link.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              onClick={onClose}
-              className={cn(
-                'block rounded-md px-3 py-3 transition-colors hover:bg-white/10',
-                !isDesktop && 'text-right',
-              )}
-            >
-              <span className="block text-sm font-semibold text-white">{link.label}</span>
-              <span className="mt-1 block text-xs text-brand-100/70">{link.description}</span>
-            </a>
-          ))}
+          <EmployeeLinks isDesktop={isDesktop} onClose={onClose} />
         </div>
       ) : null}
     </div>
   );
+}
+
+function EmployeeLinks({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => void }) {
+  const { data } = useHammasirData<{ features: PortalFeatures }>('/api/status');
+  const links = EMPLOYEE_PORTAL_LINKS.filter((link) =>
+    link.href !== '/hammasir' || data?.features.campaign || data?.features.strategy,
+  );
+  return links.map((link) => {
+    const guideOnly = link.href === '/hammasir' && data?.features.strategy && !data.features.campaign;
+    return (
+      <a
+        key={link.href}
+        href={guideOnly ? '/hammasir#strategy/map' : link.href}
+        {...(link.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        onClick={onClose}
+        className={cn('block rounded-md px-3 py-3 transition-colors hover:bg-white/10', !isDesktop && 'text-right')}
+      >
+        <span className="block text-sm font-semibold text-white">{guideOnly ? 'راهنمای استراتژی' : link.label}</span>
+        <span className="mt-1 block text-xs text-brand-100/70">
+          {guideOnly ? 'نقشه و راهنمای استراتژی سازمان' : link.description}
+        </span>
+      </a>
+    );
+  });
 }

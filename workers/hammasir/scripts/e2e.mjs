@@ -36,6 +36,7 @@ async function call(path, { token, body, method, raw, headers = {} } = {}) {
 const admin = (path, body) => call(path, { token: ADMIN, body });
 const login = (code, pin) => call('/api/login', { body: { code, pin } });
 const me = async (t) => (await call('/api/me', { token: t })).data;
+const setFeature = (feature, enabled) => admin('/api/admin/features', { feature, enabled });
 
 // ---------- admin auth & imports ----------
 check('admin bad token 401', (await call('/api/admin/overview', { token: 'wrong-token-xxxxxxxxxx' })).status === 401);
@@ -43,6 +44,14 @@ let r = await call('/api/admin/overview', { token: ADMIN });
 check('admin overview ok', r.status === 200 && r.data.ok, r.data);
 check('overview has 11 tracks', r.data.tracks?.length === 11, r.data.tracks?.length);
 check('overview store data', r.data.rewards?.length === 4 && Array.isArray(r.data.pendingRedemptions), r.data.rewards);
+const initialStatus = await call('/api/status');
+check('both features default off', initialStatus.data.features.campaign === false && initialStatus.data.features.strategy === false);
+check('public status has only flags and is uncached', Object.keys(initialStatus.data).length === 2 && initialStatus.headers.get('cache-control') === 'no-store');
+check('employee login stays closed when both features are off', (await login('2001', '123456')).status === 403);
+check('signed-out visitor cannot change features', (await call('/api/admin/features', { body: { feature: 'campaign', enabled: true } })).status === 401);
+check('switch rejects invalid value', (await setFeature('campaign', 'true')).status === 400);
+check('switch rejects unknown feature', (await setFeature('unknown', true)).status === 400);
+check('campaign can open independently', (await setFeature('campaign', true)).data.features.strategy === false);
 
 r = await admin('/api/admin/teams', { text: 'id,name\nsite-a,کارگاه الف\nBad Id,غلط\nsite-b,کارگاه ب' });
 check('teams import 2 ok + 1 error', r.data.imported === 2 && r.data.errors.length === 1, r.data);
@@ -280,13 +289,33 @@ check('crud needs admin', (await call('/api/admin/employees', { token: tA })).st
 // ---------- private strategy snapshot and per-employee grant (draft fixture) ----------
 if (process.argv.includes('--strategy')) {
   const strategy = '/api/strategy';
+  const preview = '/api/admin/strategy';
+  check('employee cannot preview strategy as admin', (await call(preview + '/graph', { token: tA })).status === 401);
+  check('employee cannot change switches', (await call('/api/admin/features', { token: tA, body: { feature: 'strategy', enabled: true } })).status === 401);
+  const reviewer = { code: '2001', name: 'تکنسین الف', teamId: 'site-a', department: 'technical', isManager: false };
+  check('admin grants draft access', (await admin('/api/admin/employees/save', { ...reviewer, strategyReviewer: true })).status === 200);
+  check('campaign-only mode suppresses guide capability even for a reviewer', !(await me(tA)).employee.canViewStrategy);
+  check('campaign-only mode blocks direct guide read', (await call(strategy + '/graph', { token: tA })).status === 403);
+  await setFeature('campaign', false);
+  check('existing session cannot use campaign API while paused', (await call('/api/tracks', { token: tA })).status === 403);
+  check('existing session cannot write campaign data while paused', (await call('/api/profile', { token: tA, body: {} })).status === 403);
+  const previewGraph = await call(preview + '/graph', { token: ADMIN });
+  check('admin can preview when both switches are off', previewGraph.status === 200 && previewGraph.headers.get('cache-control') === 'private, no-store');
+  check('admin can read revision-scoped detail while paused', (await call(preview + '/objective/P12?version=' + encodeURIComponent(previewGraph.data.graph.revision), { token: ADMIN })).status === 200);
+  check('strategy can open independently', (await setFeature('strategy', true)).data.features.campaign === false);
+  const access = (await call('/api/access', { token: tA })).data;
+  check('existing reviewer has guide-only access', access.canAccessGuide && !access.features.campaign && !Object.hasOwn(access, 'wallet'));
+  check('reviewer can sign in to guide only', (await login('2001', '123456')).status === 200);
+  check('ordinary employee cannot sign in while only guide is open', (await login('2002', '223344')).status === 403);
+  check('guide-only session can read guide', (await call(strategy + '/graph', { token: tA })).status === 200);
+  check('guide-only session cannot read campaign profile', (await call('/api/me', { token: tA })).status === 403);
+  await setFeature('campaign', true);
+
   for (const suffix of ['/graph', '/overview', '/objective/P3', '/edge/HP4', '/unit/U-FIN', '/source_tables.json']) {
     check('strategy signed out ' + suffix, (await call(strategy + suffix)).status === 401);
-    check('strategy ordinary employee ' + suffix, (await call(strategy + suffix, {token:tA})).status === 403);
+    check('strategy ordinary employee ' + suffix, (await call(strategy + suffix, {token:tB})).status === 403);
     check('strategy ungranted manager ' + suffix, (await call(strategy + suffix, {token:tM})).status === 403);
   }
-  const reviewer = {code:'2001',name:'تکنسین الف',teamId:'site-a',department:'technical',isManager:false};
-  check('admin grants draft access', (await admin('/api/admin/employees/save',{...reviewer,strategyReviewer:true})).status===200);
   check('same session advertises capability', (await me(tA)).employee.canViewStrategy === true);
   const graph = await call(strategy+'/graph',{token:tA});
   check('draft version private and uncached', graph.status===200 && graph.data.graph.status==='draft' && graph.headers.get('cache-control').includes('no-store'));
@@ -304,12 +333,35 @@ if (process.argv.includes('--strategy')) {
   check('revocation effective on existing session',(await call(strategy+'/edge/HP4'+version,{token:tA})).status===403);
 }
 
+// ---------- access to mission records beyond the legacy cutoff ----------
+const legacyBeforeBulk = (await call('/api/admin/missions', { token: ADMIN })).data.missions;
+const oldMissionId = legacyBeforeBulk[legacyBeforeBulk.length - 1].id;
+r = await admin('/api/admin/missions', {
+  text: Array.from({ length: 505 }, (_, index) => `team:site-c,1,1,pagination fixture ${index}`).join('\n'),
+});
+check('import adds more than 500 mission rows', r.data.imported === 505);
+const legacyAfterBulk = (await call('/api/admin/missions', { token: ADMIN })).data;
+check('legacy mission list keeps its response and limit', legacyAfterBulk.missions.length === 500 && !Object.hasOwn(legacyAfterBulk, 'nextBefore'));
+let missionCursor = '';
+const missionIds = [];
+do {
+  const page = await call('/api/admin/missions?before=' + missionCursor, { token: ADMIN });
+  check('mission page has at most 25 rows', page.data.missions.length <= 25);
+  missionIds.push(...page.data.missions.map((mission) => mission.id));
+  missionCursor = page.data.nextBefore;
+} while (missionCursor !== null && missionIds.length < 1_000);
+check('mission pagination reaches older rows without repeats', missionIds.includes(oldMissionId) && new Set(missionIds).size === missionIds.length);
+check('invalid mission cursor rejected', (await call('/api/admin/missions?before=-1', { token: ADMIN })).status === 400);
+check('older mission can be edited', (await admin('/api/admin/missions/save', { id: oldMissionId, week: 2, points: 15, note: 'updated old record' })).status === 200);
+
 // ---------- hygiene ----------
 check('non-object json 400', (await call('/api/login', { raw: '"x"' })).status === 400);
 check('large body 413', (await call('/api/improvements', { token: tA, raw: JSON.stringify({ title: 'x'.repeat(70000) }) })).status === 413);
 check('unknown route 404', (await call('/api/nothing', { token: tA })).status === 404);
 check('logout', (await call('/api/logout', { token: tOld, body: {} })).status === 200);
 check('session gone', (await call('/api/me', { token: tOld })).status === 401);
+await setFeature('campaign', false);
+await setFeature('strategy', false);
 
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

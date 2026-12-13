@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import PageHeader from '@/components/PageHeader';
 import AdminPanel from '@/components/hammasir/AdminPanel';
 import { HAMMASIR_NAME } from '@/lib/hammasir';
 
@@ -12,14 +11,13 @@ export const metadata: Metadata = {
 export default function HammasirAdminPage() {
   return (
     <>
-      <PageHeader
-        ariaLabel="سربرگ مدیریت کمپین"
-        eyebrow="ویژه مدیران و منابع انسانی"
-        title={`مدیریت ${HAMMASIR_NAME}`}
-        description="ثبت واحدها، پرسنل، امتیاز ماموریت‌ها و کوییزهای هفتگی."
-      />
-      <section className="py-10 md:py-16 bg-background">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="bg-brand-900 px-4 pb-6 pt-24 text-white sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[96rem]">
+          <h1 className="font-heading text-2xl font-black sm:text-3xl">مدیریت {HAMMASIR_NAME}</h1>
+        </div>
+      </header>
+      <section className="bg-background py-6 md:py-10">
+        <div className="mx-auto max-w-[96rem] px-4 sm:px-6 lg:px-8">
           <AdminPanel />
         </div>
       </section>
