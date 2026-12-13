@@ -21,6 +21,7 @@ export const HAMMASIR_MESSAGES = {
   missingApiUrl: 'آدرس سرور کمپین تنظیم نشده است.',
   networkError: 'اتصال برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.',
   genericError: 'خطایی رخ داد. لطفاً دوباره تلاش کنید.',
+  insecureAdmin: 'برای ورود به پنل مدیریت، سایت و سرور را با HTTPS باز کنید.',
 } as const;
 
 export interface CampaignStatus {
@@ -418,7 +419,7 @@ export interface ImportResult {
 export type ApiResult<T> = ({ ok: true } & T) | { ok: false; error: string; status: number };
 
 const TOKEN_KEY = 'hammasir-token';
-const ADMIN_TOKEN_KEY = 'hammasir-admin-token';
+const ADMIN_SESSION_KEY = 'hammasir-admin-session';
 
 export interface TokenStore {
   get: () => string;
@@ -457,8 +458,18 @@ function createTokenStore(storage: () => Storage, key: string): TokenStore {
 
 export const sessionToken = createTokenStore(() => localStorage, TOKEN_KEY);
 
-/** The admin password only lives for the browser tab. */
-export const adminToken = createTokenStore(() => sessionStorage, ADMIN_TOKEN_KEY);
+export const adminToken = createTokenStore(() => sessionStorage, ADMIN_SESSION_KEY);
+
+function isSecureAdminUrl(apiUrl: string) {
+  try {
+    const url = new URL(apiUrl);
+    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    return typeof window !== 'undefined' && window.isSecureContext
+      && (url.protocol === 'https:' || (url.protocol === 'http:' && loopback));
+  } catch {
+    return false;
+  }
+}
 
 export async function hammasirApi<T>(
   path: string,
@@ -466,6 +477,10 @@ export async function hammasirApi<T>(
 ): Promise<ApiResult<T>> {
   const apiUrl = process.env.NEXT_PUBLIC_HAMMASIR_API_URL?.trim().replace(/\/$/, '');
   if (!apiUrl) return { ok: false, error: HAMMASIR_MESSAGES.missingApiUrl, status: 0 };
+  const adminRequest = path.startsWith('/api/admin/');
+  if (adminRequest && !isSecureAdminUrl(apiUrl)) {
+    return { ok: false, error: HAMMASIR_MESSAGES.insecureAdmin, status: 0 };
+  }
 
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -477,6 +492,7 @@ export async function hammasirApi<T>(
       method: options.body === undefined ? 'GET' : 'POST',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      ...(adminRequest && { redirect: 'error' }),
     });
   } catch {
     return { ok: false, error: HAMMASIR_MESSAGES.networkError, status: 0 };

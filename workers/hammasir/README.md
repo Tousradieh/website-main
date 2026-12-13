@@ -131,10 +131,15 @@ are added on the admin page (quiz JSON: `[{"q": "...", "options": ["...", "..."]
 - PINs are SHA-256 hashed with the code and `PIN_PEPPER`; session tokens are stored hashed.
 - Five wrong PINs lock that code for 15 minutes; 30 failed sign-ins per IP per hour
   (10 for the admin password) block that IP for an hour.
-- Admin password compared in constant time; quiz answers are never sent before submission.
+- The admin password is checked only at sign-in. Admin requests use a random, one-hour
+  session token. D1 stores the hash, signing out revokes the session, and rotating
+  `ADMIN_TOKEN` invalidates every earlier session.
 - Bodies are capped (64 KB, 1 MB for admin imports); every query is parameterised.
-- The site stores the personnel token in `localStorage` and the admin password in
-  `sessionStorage` (cleared when the tab closes). Use the admin page only on trusted devices.
+- The site stores the personnel token in `localStorage` and the short-lived admin token
+  in `sessionStorage`. Admin requests require HTTPS outside loopback development.
+- Apply migration `0007_admin_sessions.sql` before deploying the Worker, then deploy the
+  matching Pages build. Schedule the two deployments together as the old admin client
+  cannot use the updated Worker. The public jobs and employee APIs keep the same contract.
 
 ## Local test
 

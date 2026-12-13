@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 
 const API = 'http://127.0.0.1:' + Number(process.env.HAMMASIR_TEST_PORT || 8787);
-const ADMIN = 'dev-admin-token-0123456789';
+const ADMIN_PASSWORD = 'dev-admin-token-0123456789';
 let failures = 0;
 let passes = 0;
 
@@ -33,6 +33,11 @@ async function call(path, { token, body, method, raw, headers = {} } = {}) {
   return { status: res.status, data, text, headers: res.headers };
 }
 
+const loginAdmin = (password = ADMIN_PASSWORD) => call('/api/admin/login', { body: { password } });
+const signedIn = await loginAdmin();
+const ADMIN = signedIn.data?.token;
+check('admin login issues an opaque session', signedIn.status === 200 && /^[a-f0-9]{64}$/.test(ADMIN));
+if (!ADMIN) process.exit(1);
 const admin = (path, body) => call(path, { token: ADMIN, body });
 const login = (code, pin) => call('/api/login', { body: { code, pin } });
 const me = async (t) => (await call('/api/me', { token: t })).data;
@@ -40,6 +45,12 @@ const setFeature = (feature, enabled) => admin('/api/admin/features', { feature,
 
 // ---------- admin auth & imports ----------
 check('admin bad token 401', (await call('/api/admin/overview', { token: 'wrong-token-xxxxxxxxxx' })).status === 401);
+check('admin password cannot authorize requests', (await call('/api/admin/overview', { token: ADMIN_PASSWORD })).status === 401);
+check('admin bad password 401', (await loginAdmin('invalid-password')).status === 401);
+const separateSession = (await loginAdmin()).data.token;
+check('each admin login issues a different session', separateSession !== ADMIN);
+check('admin logout succeeds', (await call('/api/admin/logout', { token: separateSession, body: {} })).status === 200);
+check('signed-out admin session cannot be reused', (await call('/api/admin/overview', { token: separateSession })).status === 401);
 let r = await call('/api/admin/overview', { token: ADMIN });
 check('admin overview ok', r.status === 200 && r.data.ok, r.data);
 check('overview has 11 tracks', r.data.tracks?.length === 11, r.data.tracks?.length);

@@ -8,7 +8,14 @@ import { join } from 'node:path';
 
 const api = 'http://127.0.0.1:8787',
   site = 'http://127.0.0.1:3108/hammasir';
-const adminToken = 'dev-admin-token-0123456789';
+const adminPassword = 'dev-admin-token-0123456789';
+const adminLogin = await fetch(api + '/api/admin/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ password: adminPassword }),
+});
+assert.equal(adminLogin.status, 200);
+const { token: adminToken } = await adminLogin.json();
 async function admin(path, body) {
   const r = await fetch(api + '/api/admin/' + path, {
     method: 'POST',
@@ -155,11 +162,14 @@ try {
   await until("!!document.querySelector('a[href*=tousradieh][href*=auto]')", 'employee menu opens');
   assert.equal(await evaluate("!!document.querySelector('a[href^=\"/hammasir\"]')"), false);
 
+  await evaluate("sessionStorage.setItem('hammasir-admin-token', 'legacy-test-password')");
   await send('Page.navigate', { url: site + '/admin' });
   await until("!!document.querySelector('#admin-password')", 'admin sign-in while paused');
-  await fill('#admin-password', adminToken);
+  await until("sessionStorage.getItem('hammasir-admin-token') === null", 'legacy password removed');
+  await fill('#admin-password', adminPassword);
   await clickButton('ورود');
   await until("document.querySelectorAll('[role=switch][aria-checked=false]').length===2", 'both admin switches off');
+  assert.equal(await evaluate("/^[a-f0-9]{64}$/.test(sessionStorage.getItem('hammasir-admin-session'))"), true);
   await clickButton('راهنمای استراتژی');
   await until("document.querySelectorAll('[data-objective]').length===25", 'admin preview while paused');
   await evaluate("document.querySelector('.st-tabs a[href*=overview]').click()");
@@ -324,6 +334,8 @@ try {
   await evaluate("Array.from(document.querySelectorAll('tr')).find(row => row.textContent.includes('browser import check')).querySelector('button').click()");
   await clickButton('حذف امتیاز', 'dialog');
   await until("!document.querySelector('dialog[open]') && !document.body.innerText.includes('browser import check')", 'mission deleted from list');
+  await clickButton('خروج');
+  await until("!!document.querySelector('#admin-password') && !sessionStorage.getItem('hammasir-admin-session')", 'admin sign-out clears the session');
   assert.deepEqual(errors, []);
   console.log(
     'Browser passed: employee menus and permissions, admin preview and switches, strategy navigation, 320px tables and dialogs, PIN reset, CSV refresh and mission editing.',
@@ -332,6 +344,7 @@ try {
   await admin('employees/strategy-qa/delete', {});
   await admin('features', { feature: 'campaign', enabled: false });
   await admin('features', { feature: 'strategy', enabled: false });
+  await admin('logout', {});
   if (chrome.exitCode === null && chrome.signalCode === null) {
     const stopped = new Promise((resolve) => chrome.once('close', resolve));
     await send('Browser.close', {}, null).catch(() => chrome.kill());

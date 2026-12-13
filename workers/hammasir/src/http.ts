@@ -1,6 +1,6 @@
 export interface Env {
   DB: D1Database;
-  /** Password for /hammasir/admin; at least 16 characters. */
+  /** Password used to issue admin sessions; at least 16 characters. */
   ADMIN_TOKEN: string;
   /** Secret mixed into PIN hashes; at least 16 characters, never change after PINs are issued. */
   PIN_PEPPER: string;

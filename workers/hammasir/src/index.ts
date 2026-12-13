@@ -1,6 +1,6 @@
 import { canViewStrategy, STRATEGY_DENIED, strategyRead } from './strategy';
 import * as admin from './admin';
-import { login, logout, requireAdmin, requireEmployee } from './auth';
+import { login, loginAdmin, logout, logoutAdmin, requireAdmin, requireEmployee } from './auth';
 import * as campaign from './campaign';
 import * as engagement from './engagement';
 import { CAMPAIGN_PAUSED, readFeatures, saveFeature, STRATEGY_PAUSED } from './features';
@@ -21,6 +21,8 @@ async function route(env: Env, request: Request): Promise<unknown> {
   if (method === 'GET' && pathname === '/api/status') return { ok: true, features: await readFeatures(env) };
   if (method === 'POST' && pathname === '/api/login') return login(env, request, await readFeatures(env));
   if (method === 'POST' && pathname === '/api/logout') return logout(env, request);
+  if (method === 'POST' && pathname === '/api/admin/login') return loginAdmin(env, request);
+  if (method === 'POST' && pathname === '/api/admin/logout') return logoutAdmin(env, request);
 
   if (method === 'GET' && pathname === '/api/jobs') return jobs.listJobs(env);
   if (pathname.startsWith('/api/admin/')) return routeAdmin(env, request, method, pathname);

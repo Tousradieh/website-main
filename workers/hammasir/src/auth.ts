@@ -15,6 +15,7 @@ import {
 } from './http';
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const ADMIN_SESSION_TTL_MS = 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -152,13 +153,51 @@ export async function logout(env: Env, request: Request) {
 
 // ---------- admin ----------
 
-export async function requireAdmin(env: Env, request: Request) {
+function adminPassword(env: Env) {
   if ((env.ADMIN_TOKEN ?? '').length < MIN_SECRET_LENGTH) throw new HttpError(503, ERRORS.config);
+  return env.ADMIN_TOKEN;
+}
+
+function hashAdminSession(password: string, token: string) {
+  // Rotating the admin password invalidates all previously issued sessions.
+  return sha256Hex(`admin-session:${token}:${password}`);
+}
+
+export async function loginAdmin(env: Env, request: Request) {
+  const expected = adminPassword(env);
   const ipKey = `admin:${clientIp(request)}`;
   await assertNotThrottled(env, ipKey);
-  const token = bearer(request);
-  if (!token || !(await safeEqual(token, env.ADMIN_TOKEN))) {
+  const { password } = await readJson<{ password?: unknown }>(request);
+  if (typeof password !== 'string' || !password || !(await safeEqual(password, expected))) {
     await recordFailure(env, ipKey, IP_LIMITS.admin);
     throw new HttpError(401, MESSAGES.badAdmin);
   }
+
+  const token = randomToken();
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').bind(now),
+    env.DB.prepare('INSERT INTO admin_sessions (token_hash, expires_at) VALUES (?, ?)')
+      .bind(await hashAdminSession(expected, token), now + ADMIN_SESSION_TTL_MS),
+  ]);
+  return { ok: true, token };
+}
+
+export async function requireAdmin(env: Env, request: Request) {
+  const password = adminPassword(env);
+  const token = bearer(request);
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new HttpError(401, ERRORS.unauthorized);
+  const session = await env.DB.prepare('SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > ?')
+    .bind(await hashAdminSession(password, token), Date.now()).first();
+  if (!session) throw new HttpError(401, ERRORS.unauthorized);
+}
+
+export async function logoutAdmin(env: Env, request: Request) {
+  const password = adminPassword(env);
+  const token = bearer(request);
+  if (/^[a-f0-9]{64}$/.test(token)) {
+    await env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?')
+      .bind(await hashAdminSession(password, token)).run();
+  }
+  return { ok: true };
 }

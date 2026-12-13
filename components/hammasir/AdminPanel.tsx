@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { BookOpenCheck, Briefcase, ClipboardCheck, Compass, Database, Gift, LayoutDashboard, Loader2, LogOut, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,11 +61,22 @@ export default function AdminPanel() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const signOut = useCallback(() => adminToken.set(null), []);
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('hammasir-admin-token');
+    } catch {
+      // Storage is unavailable in this browser context.
+    }
+  }, []);
+  const signOut = useCallback(() => {
+    const current = adminToken.get();
+    adminToken.set(null);
+    if (current) void hammasirApi('/api/admin/logout', { token: current, body: {} });
+  }, []);
   const expire = useCallback(() => {
     setError('برای ادامه دوباره وارد پنل مدیریت شوید.');
-    signOut();
-  }, [signOut]);
+    adminToken.set(null);
+  }, []);
 
   if (token === undefined) return null;
   if (token) return <AdminWorkspace key={token} token={token} onSignOut={signOut} onSessionExpired={expire} />;
@@ -76,14 +87,14 @@ export default function AdminPanel() {
     if (!value || checking) return;
     setChecking(true);
     setError(null);
-    const result = await hammasirApi('/api/admin/features', { token: value });
+    const result = await hammasirApi<{ token: string }>('/api/admin/login', { body: { password: value } });
     setChecking(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setPassword('');
-    adminToken.set(value);
+    adminToken.set(result.token);
   };
 
   return (
