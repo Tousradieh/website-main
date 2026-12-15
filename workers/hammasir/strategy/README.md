@@ -29,7 +29,7 @@ Use the repository's Node.js and npm setup. Run the website commands at the proj
 
    > Update the private strategy snapshot from these reviewed report changes. Preserve existing IDs, source citations, time lags, and unknown values. Keep current and proposed structures distinct. Describe source conflicts separately. Change only evidenced records and their references. Keep the snapshot draft unless the release authorization explicitly changes its status. Show a record-level diff and validation diagnostics.
 
-2. Run `npm run strategy:validate` and review `git -C strategy/private diff`. Warnings identify missing evidence, measurements, ownership and graph coverage. Record-level diagnostics identify blocking structural errors. The initial seed regression uses the original draft fixture, including its private historical-target expectations. Run `npm run strategy:test` against that version when changing traversal, validation or projections. Extend the regression fixture for a new snapshot.
+2. Run `npm run strategy:validate` and review `git -C strategy/private diff`. Warnings identify missing evidence, measurements, ownership and graph coverage. Record-level diagnostics identify blocking structural errors. Run `npm run strategy:test` when changing the snapshot, traversal, validation or projections. Update the version-specific assertions when introducing a new strategy release.
 3. An approved release requires an explicit organizational decision, an approval date, a publication date and review of every record included in its authorized view. The build rejects remaining draft or unconfirmed record approval statuses in an approved snapshot. Hypothesis testing status is independent. Keep excluded proposals in private draft history.
 4. Commit the reviewed JSON to the **private** history. Ordinary Wrangler builds validate before replacing the generated snapshot atomically. Invalid input blocks deployment and preserves the running release. In local development the last valid generated payload remains usable. A fresh local Worker without a valid snapshot serves a localized strategy error and keeps the rest of the portal available.
 5. For an authorized deployment, restore the private checkout on the trusted Worker build machine, apply pending D1 migrations using the existing `npm run db:migrate` workflow **before** deploying the Worker, and run `npm run deploy` in the Worker directory. Then release the static frontend through the existing Pages workflow. The public Pages job does not require the private checkout. Roll back content by building a previously reviewed private revision or rolling back the Worker deployment.
@@ -42,3 +42,27 @@ Use the repository's Node.js and npm setup. Run the website commands at the proj
 - Browser — use the same local-only Worker at port 8787 with `ALLOWED_ORIGIN:http://127.0.0.1:3108`. Start Next with the local Worker URL at port 3108. Run `npm run strategy:browser` with Chrome installed. `CHROME_BIN` selects another Chromium executable. `STRATEGY_SCREENSHOT_DIR` optionally selects an existing private directory for desktop and mobile images. The browser test manages its own disposable employee.
 
 The original Word report was not part of the handoff. Source references and strategy text come from the supplied snapshot. Review changes against the original documents in the private authoring environment.
+
+## SQL export and consolidated report rollout
+
+The private snapshot is the strategy source for the Worker. Run the following in `workers/hammasir`:
+
+```bash
+npm run strategy:validate
+npm run strategy:test
+npm run strategy:export-sql
+npm run strategy:prepare
+npx wrangler deploy --dry-run
+```
+
+The exporter writes a timestamp-free, versioned SQL seed to `strategy/private/sql/`. Import it into a private SQLite 3 database for reporting or handoff. Re-importing replaces that version inside a single transaction and preserves other versions. The SQL provides views for objectives, relationships, metrics, initiatives, decision rules and scorecard dependencies. Every view exposes `dataset_version`, `id` and the JSON record in `payload`. The seed can be imported with SQLite or Python's standard-library `sqlite3`. Example for an existing private dataset:
+
+```bash
+sqlite3 strategy/private/strategy.sqlite < strategy/private/sql/0.2.0-draft.sql
+sqlite3 strategy/private/strategy.sqlite \
+  "SELECT id, json_extract(payload, '$.title') FROM strategy_kpis WHERE dataset_version = '0.2.0-draft' ORDER BY id;"
+```
+
+Publish the portal using the Worker deployment workflow above and the normal website build for the updated overview and metric views. On staging, preview the revision in the admin guide with employee access closed. Verify source citations, changed objective codes, program phases, revision-scoped detail reads and reviewer permissions. When ready, use the existing employee guide switch and the intended reviewer list. Strategy content does not require a D1 schema migration. Apply any separately pending portal migrations before deploying the Worker.
+
+The consolidated report replaces the previous strategy map. Some report codes changed meaning and others were retired. Review existing objective links and KPI mappings against the new release before reusing them. The report's estimated starting values are displayed as reported context. Verified baselines and actual results stay empty until measured. The SQL separates scorecard dependencies and decision rules from the objective graph.

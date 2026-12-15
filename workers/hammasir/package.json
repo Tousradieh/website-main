@@ -17,7 +17,8 @@
     "strategy:browser": "node scripts/strategy-browser.mjs",
     "strategy:check-export": "node scripts/run-ts.mjs scripts/check-strategy-export.ts",
     "strategy:e2e": "node scripts/e2e.mjs --strategy",
-    "prestrategy:test": "npm run strategy:prepare"
+    "prestrategy:test": "npm run strategy:prepare",
+    "strategy:export-sql": "node scripts/run-ts.mjs scripts/export-strategy-sql.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260722.1",

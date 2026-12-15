@@ -113,9 +113,29 @@ export default function Overview({ graph: g, access }: { graph: Graph; access: A
               ))}
             </details>
             <details>
-              <summary>تم‌های استراتژیک تأییدشده</summary>
+              <summary>تم‌های استراتژیک</summary>
               {g.themes.length ? g.themes.map((t) => <p key={t.id}>{t.title}</p>) : <Empty />}
             </details>
+            {o.initiatives.some((initiative) => initiative.schedule) && (
+              <section className="st-initiatives">
+                <h3>ابتکارهای اجرایی</h3>
+                {o.initiatives
+                  .filter((initiative) => initiative.schedule)
+                  .map((initiative) => (
+                    <details key={initiative.id}>
+                      <summary>{initiative.title}</summary>
+                      <p>{initiative.expected_decision}</p>
+                      <Fields
+                        entries={[
+                          ['زمان‌بندی', initiative.schedule],
+                          [g.status === 'draft' ? 'مسئول پیشنهادی' : 'مسئول', initiative.owner_text],
+                          ['کد سنجه‌ها', initiative.kpi_ids.map((id) => <Code key={id}>{id} </Code>)],
+                        ]}
+                      />
+                    </details>
+                  ))}
+              </section>
+            )}
           </div>
         );
       }}

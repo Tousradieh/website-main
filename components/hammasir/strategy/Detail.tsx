@@ -20,6 +20,7 @@ const words: Record<string, string> = {
   currency: 'مبلغ پولی',
   currency_per_ton: 'مبلغ به ازای هر تن',
   day: 'روز',
+  ratio: 'نسبت',
   increase: 'افزایش',
   decrease: 'کاهش',
   monthly: 'ماهانه',
@@ -29,6 +30,7 @@ const words: Record<string, string> = {
   year_over_year: 'سال‌به‌سال',
   partial: 'تعریف ناقص',
   proposed_definition: 'تعریف پیشنهادی',
+  report_definition: 'تعریف گزارش',
   report: 'گزارش مبنا',
   report_normalized: 'استخراج از گزارش',
   supplemental_proposal: 'پیشنهاد سند تکمیلی',
@@ -182,9 +184,13 @@ function ObjectiveBody({ g, d, route }: { g: Graph; d: ObjectiveDetail; route: R
                     k.target ? (
                       <>
                         {
-                          { gte: 'حداقل', gt: 'بیش از', lt: 'کمتر از', lte: 'حداکثر', eq: 'مقدار مرجع' }[
-                            k.target.operator
-                          ]
+                          {
+                            gte: 'حداقل',
+                            gt: 'بیش از',
+                            lt: 'کمتر از',
+                            lte: 'حداکثر',
+                            eq: k.target.origin === 'consolidated_scorecard' ? 'برابر با' : 'مقدار مرجع',
+                          }[k.target.operator]
                         }{' '}
                         {digits(k.target.value)} {k.unit && term(k.unit)} ·{' '}
                         {statusLabel(k.target.approval_status)}
@@ -192,10 +198,13 @@ function ObjectiveBody({ g, d, route }: { g: Graph; d: ObjectiveDetail; route: R
                           ' (هدف تاریخی نقل‌شده در گزارش)'}
                       </>
                     ) : (
-                      missing
+                      (k.target_summary ?? missing)
                     ),
                   ],
-                  ['دوره هدف', term(k.target?.period ?? null)],
+                  ...(k.target_summary && !k.target
+                    ? []
+                    : [['دوره هدف', term(k.target?.period ?? null)] as const]),
+                  ...(k.reported_baseline ? [['وضع موجود طبق گزارش', k.reported_baseline] as const] : []),
                   ['خط مبنا', measure(k.baseline)],
                   ['مقدار واقعی', measure(k.actual_value)],
                   ['دوره عملکرد', k.actual_period],

@@ -64,6 +64,7 @@ export function validate(raw: Record<string, unknown>) {
   register('product_ids product_id product_scope_ids', d.products);
   register('value_proposition_ids', d.value_propositions);
   register('unit_id unit_ids responsible_unit_ids owner_unit_ids', units);
+  register('kpi_ids from_kpi_ids to_kpi_ids', d.kpis);
   function walk(v: unknown, path: string) {
     if (Array.isArray(v)) {
       for (const [i, r] of v.entries()) walk(r, path + '/' + (r?.id ?? i));
@@ -213,7 +214,9 @@ export function validate(raw: Record<string, unknown>) {
     if (gaps.length) warnings.push('objectives/' + n.id + ': missing ' + gaps.join(', '));
   }
   for (const k of d.kpis) {
-    const gaps = (['baseline', 'actual_value', 'target'] as const).filter((key) => k[key] == null);
+    const gaps = (['baseline', 'actual_value', 'target'] as const).filter(
+      (key) => k[key] == null && (key !== 'target' || !k.target_summary),
+    );
     if (gaps.length) warnings.push('kpis/' + k.id + ': missing ' + gaps.join(', '));
   }
   const edges = new Map(d.relationships.map((e) => [e.id, e]));

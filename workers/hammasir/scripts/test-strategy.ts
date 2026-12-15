@@ -16,60 +16,72 @@ function test(name: string, fn: () => void) {
   passes++;
   console.log('PASS', name);
 }
-test('initial seed counts and gaps', () => {
-  assert.deepEqual([g.objectives.length, g.views.management.objective_ids.length, g.edges.length], [29, 25, 50]);
+const consolidated = d.metadata.dataset_version === '0.2.0-draft';
+test('report counts and gap warnings', () => {
+  if (consolidated) {
+    assert.deepEqual(
+      [g.objectives.length, g.edges.length, d.kpis.length, g.themes.length, d.initiatives.length],
+      [26, 66, 46, 4, 5],
+    );
+    assert.equal(d.objectives.filter((o) => d.kpis.some((k) => k.objective_id === o.id)).length, 26);
+    assert.deepEqual(
+      new Set(
+        d.relationships.filter((e) => e.relationship_type === 'cross_layer_direct').map((e) => e.source_id),
+      ),
+      new Set(['P2', 'P10']),
+    );
+  }
   assert.ok(warnings.some((w) => w.includes('confirmed owner')) && warnings.some((w) => w.includes('untested')));
 });
 test('direct, multihop, delayed and cycle-safe traversal', () => {
-  const reach = neighborhood(g.edges, 'P3', 'out');
-  for (const id of ['HP4', 'R-P4-C1', 'R-C1-F4', 'R-F4-F1', 'R-P3-F5']) assert.ok(reach.links.has(id));
-  assert.ok(!reach.direct.has('R-C1-F4') && reach.direct.has('HP4') && !reach.links.has('R-F7-F2-NEXT'));
-  assert.ok(neighborhood(g.edges, 'P3', 'in').nodes.has('P1'));
-  const e = g.edges[0];
-  assert.equal(
-    neighborhood([e, { ...e, id: 'reverse', source_id: e.target_id, target_id: e.source_id }], e.source_id, 'out')
-      .links.size,
-    2,
-  );
+  const edge = g.edges.find((e) => !e.time_lag)!;
+  const delayed = { ...edge, id: 'TEST-DELAY', time_lag: 'next_period' as const };
+  const reverse = { ...edge, id: 'TEST-REVERSE', source_id: edge.target_id, target_id: edge.source_id };
+  const reach = neighborhood([edge, delayed, reverse], edge.source_id, 'out');
+  assert.equal(reach.links.size, 2);
+  assert.ok(reach.direct.has(edge.id) && !reach.direct.has(reverse.id) && !reach.links.has(delayed.id));
+  if (consolidated) assert.ok(neighborhood(g.edges, 'L3', 'out').nodes.has('F1'));
 });
 test('projections and curated paths only use recorded edges', () => {
-  assert.ok(!projectGraph(g, {}, '', 'all', false, false).visible.has('P12'));
-  assert.ok(projectGraph(g, {}, 'P12', 'out', false, false).visible.has('P12'));
-  assert.ok(projectGraph(g, {}, 'P3', 'in', false, false).visible.has('P1'));
-  assert.ok(
-    !g.edges.some(
-      (e) => (e.source_id === 'C6' && e.target_id === 'F2') || (e.source_id === 'P8' && e.target_id === 'P1'),
-    ),
+  assert.deepEqual(
+    projectGraph(g, {}, '', 'all', false, false).visible,
+    new Set(g.views.management.objective_ids),
   );
+  assert.deepEqual(projectGraph(g, {}, '', 'all', true, false).visible, new Set(g.views.detailed.objective_ids));
   for (const p of g.paths)
     assert.deepEqual(
       projectGraph(g, { path: p.id }, '', 'all', false, false).highlightEdges,
       new Set(p.relationship_ids),
     );
-  assert.ok(projectGraph(g, {}, '', 'all', false, true).edges.some((e) => e.time_lag));
 });
 test('segment, product and combined scopes', () => {
+  if (!consolidated) return;
   const filtered = projectGraph(g, { customer: 'S4' }, 'C3', 'out', false, false);
-  assert.ok(!filtered.highlightNodes.has('F2') && !filtered.highlightEdges.has('H10'));
-  assert.deepEqual(g.objectives.find((n) => n.id === 'C4')!.customer_ids, ['S4']);
+  assert.ok(!filtered.highlightNodes.has('F2') && filtered.highlightNodes.has('F3'));
+  assert.deepEqual(g.objectives.find((n) => n.id === 'C3')!.customer_ids, ['S4']);
   const both = projectGraph(g, { customer: 'S4', product: 'G6' }, '', 'all', false, false);
-  assert.deepEqual([...both.highlightEdges], ['R-P3-C4']);
-  for (const filter of [{ product: 'G7' }, { customer: 'S6' }, { theme: 'ST1' }])
-    assert.equal(projectGraph(g, filter, '', 'all', false, false).highlightNodes.size, 0);
+  assert.deepEqual(both.highlightEdges, new Set(['V6', 'V7', 'VF4']));
+  assert.equal(projectGraph(g, { customer: 'S5' }, '', 'all', false, false).highlightNodes.size, 0);
 });
-test('canonical citations, ownership, historic targets and unknown IDs', () => {
-  assert.ok(edgeView(d, 'R-P8-F6')!.sources.length > 1);
-  assert.ok(edgeView(d, 'R-P2-C3')!.conditions);
-  assert.ok(d.kpis.every((k) => k.actual_value === null && k.baseline === null));
-  assert.deepEqual(
-    Object.fromEntries(d.kpis.filter((k) => k.target).map((k) => [k.id, k.target])),
-    JSON.parse(readFileSync('strategy/private/regression/0.1.0-draft-targets.json', 'utf8')),
-  );
-  assert.ok(d.kpis.every((k) => !k.target || k.target.approval_status === 'unconfirmed'));
-  assert.ok(!d.unit_contributions.some((r) => r.is_accountable_owner));
-  assert.ok(unitView(d, d.activities[0].unit_ids[0])!.activities.some((a) => a.id === d.activities[0].id));
+test('scorecard definitions, draft ownership and API projection', () => {
+  if (consolidated) {
+    const byId = new Map(d.kpis.map((k) => [k.id, k]));
+    assert.equal(byId.get('F1.2')?.target?.value, 15);
+    assert.equal(byId.get('F6.1')?.target?.operator, 'lte');
+    assert.equal(byId.get('F6.1')?.target?.value, 120);
+    assert.equal(byId.get('F6.2')?.target?.value, 150);
+    assert.ok(byId.get('F5.1')?.target_summary && byId.get('F5.1')?.reported_baseline);
+    assert.ok(d.kpis.every((k) => k.actual_value === null && k.baseline === null));
+    assert.ok(d.initiatives.every((i) => i.schedule && i.kpi_ids.length));
+    assert.ok(unitView(d, 'CUR-2')?.activities.length);
+  } else if (d.metadata.dataset_version === '0.1.0-draft') {
+    assert.deepEqual(
+      Object.fromEntries(d.kpis.filter((k) => k.target).map((k) => [k.id, k.target])),
+      JSON.parse(readFileSync('strategy/private/regression/0.1.0-draft-targets.json', 'utf8')),
+    );
+  }
   assert.equal(objectiveView(d, 'unknown'), null);
-  const output = JSON.stringify([g, objectiveView(d, 'F1'), edgeView(d, 'HP4')]);
+  const output = JSON.stringify([g, objectiveView(d, 'F1'), edgeView(d, g.edges[0].id)]);
   for (const secret of [
     'sha256',
     'source_tables',
@@ -109,11 +121,16 @@ test('broken references, duplicates, cycles, path, schema, status and target rej
     r.objectives.push(r.objectives[0]);
   }, /duplicate F1/);
   invalid((r) => {
-    r.relationships.push({ ...r.relationships[0], id: 'cycle', source_id: 'C7', target_id: 'C1' });
+    r.relationships.push({
+      ...r.relationships[0],
+      id: 'cycle',
+      source_id: r.relationships[0].target_id,
+      target_id: r.relationships[0].source_id,
+    });
   }, /within-period cycle/);
   invalid((r) => {
-    r.value_paths[0].relationship_ids[0] = 'HP4';
-  }, /incorrect edge HP4/);
+    r.value_paths[0].relationship_ids[0] = r.value_paths[0].relationship_ids[1];
+  }, /incorrect edge/);
   invalid((r) => {
     r.relationships[0].relationship_type = 'vertical';
   }, /incorrect perspective type/);
@@ -140,7 +157,13 @@ test('extended and partial content uses stable references and preserves nulls', 
     management_parent_id: 'F1',
   });
   r.map_views.detailed.objective_ids.push('EXTRA');
-  r.relationships.push({ ...r.relationships[0], id: 'NEW-EDGE', source_id: 'EXTRA', target_id: 'F1' });
+  r.relationships.push({
+    ...r.relationships[0],
+    id: 'NEW-EDGE',
+    source_id: 'EXTRA',
+    target_id: 'F1',
+    relationship_type: 'horizontal',
+  });
   r.units.proposed_units.push({ ...r.units.proposed_units[0], id: 'NEW-UNIT' });
   r.unit_contributions.push({
     ...r.unit_contributions[0],
@@ -148,7 +171,6 @@ test('extended and partial content uses stable references and preserves nulls', 
     objective_id: 'EXTRA',
     unit_id: 'NEW-UNIT',
   });
-  r.kpis = [];
   r.activities = [];
   const next = validate(extended).snapshot;
   assert.ok(projectGraph(graphView(next), {}, 'EXTRA', 'out', false, false).highlightEdges.has('NEW-EDGE'));

@@ -69,6 +69,14 @@ export function overviewView(d: Snapshot) {
       strategic_role,
     })),
     propositions: d.value_propositions.map(named),
+    initiatives: d.initiatives.map(({ id, title, schedule, owner_text, kpi_ids, expected_decision }) => ({
+      id,
+      title,
+      schedule,
+      owner_text,
+      kpi_ids,
+      expected_decision,
+    })),
   };
 }
 function citations(d: Snapshot, sources: Snapshot['objectives'][number]['sources']) {

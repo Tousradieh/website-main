@@ -156,7 +156,7 @@ try {
   await send('Page.enable');
   await resize(1440, 1000);
   await send('Page.navigate', { url: site + '#strategy/map' });
-  await until("document.body.innerText.includes('دسترسی پرسنل فعلاً غیرفعال است')", 'closed employee portal');
+  await until("document.body?.innerText.includes('دسترسی پرسنل فعلاً غیرفعال است')", 'closed employee portal');
   assert.equal(await evaluate("!!document.querySelector('#hammasir-code')"), false);
   await clickButton('پنل کارکنان');
   await until("!!document.querySelector('a[href*=tousradieh][href*=auto]')", 'employee menu opens');
@@ -171,9 +171,10 @@ try {
   await until("document.querySelectorAll('[role=switch][aria-checked=false]').length===2", 'both admin switches off');
   assert.equal(await evaluate("/^[a-f0-9]{64}$/.test(sessionStorage.getItem('hammasir-admin-session'))"), true);
   await clickButton('راهنمای استراتژی');
-  await until("document.querySelectorAll('[data-objective]').length===25", 'admin preview while paused');
+  await until("document.querySelectorAll('[data-objective]').length===26", 'admin preview while paused');
   await evaluate("document.querySelector('.st-tabs a[href*=overview]').click()");
   await until("!!document.querySelector('.st-statement')", 'admin preview overview');
+  await until("document.querySelectorAll('.st-initiatives details').length===5", 'five report initiatives');
   await clickButton('داشبورد');
   await evaluate("document.querySelector('[aria-labelledby=access-strategy]').click()");
   await until("document.querySelector('[aria-labelledby=access-strategy]').getAttribute('aria-checked')==='true'", 'enable guide in admin');
@@ -185,7 +186,7 @@ try {
   await admin('employees/save', { ...employee, strategyReviewer: true });
   await send('Page.navigate', { url: site });
   await loginEmployee();
-  await until("document.querySelectorAll('[data-objective]').length===25", 'guide-only login opens map');
+  await until("document.querySelectorAll('[data-objective]').length===26", 'guide-only login opens map');
   assert.equal(await evaluate("Array.from(document.querySelectorAll('#hammasir-app > div > nav button')).length"), 1);
   await clickButton('خروج');
   await until("!!document.querySelector('#hammasir-code')", 'guide-only logout');
@@ -202,7 +203,7 @@ try {
   assert.equal(await evaluate("!!document.querySelector('.strategy-explorer')"), false);
   await loginEmployee();
   await until(
-    "document.body.innerText.includes('مجوز مشاهده این نسخه استراتژی را ندارید')",
+    "document.body?.innerText.includes('مجوز مشاهده این نسخه استراتژی را ندارید')",
     'ungranted deep link',
   );
   assert.equal(
@@ -214,7 +215,7 @@ try {
   await admin('employees/save', { ...employee, strategyReviewer: true });
   await send('Page.reload');
   await until(
-    "document.querySelectorAll('[data-objective]').length===25 && document.querySelectorAll('.st-line').length>0",
+    "document.querySelectorAll('[data-objective]').length===26 && document.querySelectorAll('.st-line').length>0",
     'authorized map',
   );
   await screenshot('strategy-map');
@@ -235,13 +236,13 @@ try {
   await until("!document.querySelector('dialog')", 'escape detail');
   assert.equal(await evaluate('document.activeElement?.dataset.objective'), 'P3');
   await evaluate("document.querySelector('.st-search input').focus()");
-  await send('Input.insertText', { text: 'P12' });
+  await send('Input.insertText', { text: 'P10' });
   await until(
-    "document.querySelector('.st-results button')?.textContent.includes('P12')",
-    'hidden objective search',
+    "document.querySelector('.st-results button')?.textContent.includes('P10')",
+    'report objective search',
   );
   await evaluate("document.querySelector('.st-results button').click()");
-  await until("document.querySelector('dialog h3')?.textContent.includes('P12')", 'hidden objective detail');
+  await until("document.querySelector('dialog h3')?.textContent.includes('P10')", 'report objective detail');
   await key('Escape');
   await evaluate(
     "Array.from(document.querySelectorAll('.st-primary-tools button')).find(b=>b.textContent.includes('تمام‌صفحه')).click()",
@@ -255,7 +256,7 @@ try {
 
   await until("!document.fullscreenElement && !document.querySelector('.st-full')", 'fullscreen exit');
   assert.ok(
-    await evaluate("document.activeElement.textContent.includes('تمام‌صفحه') && location.hash.includes('P12')"),
+    await evaluate("document.activeElement.textContent.includes('تمام‌صفحه') && location.hash.includes('P10')"),
   );
   await evaluate("document.querySelector('.st-tabs a[href*=overview]').click()");
   await until("!!document.querySelector('.st-statement')", 'overview');
@@ -265,16 +266,15 @@ try {
   await until("!!document.querySelector('.st-stack select:last-child')", 'unit');
   await evaluate("(()=>{const s=document.querySelector('.st-stack select');s.value='current';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await until("Array.from(document.querySelectorAll('.st-stack select')[1].options).some(o=>o.value==='CUR-1')",'reported current units');
-  await evaluate("(()=>{const s=document.querySelector('.st-stack select');s.value='proposed';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await evaluate(
-    "(()=>{const s=document.querySelectorAll('.st-stack select')[1];s.value='U-FIN';s.dispatchEvent(new Event('change',{bubbles:true}));})()",
+    "(()=>{const s=document.querySelectorAll('.st-stack select')[1];s.value='CUR-2';s.dispatchEvent(new Event('change',{bubbles:true}));})()",
   );
   await until("!!document.querySelector('.st-stack article .st-links a')", 'unit activity');
   await evaluate("document.querySelector('.st-stack article .st-links a').click()");
   await until("location.hash.includes('focus=out') && !!document.querySelector('.st-map')", 'activity to graph');
   await evaluate('history.back()');
   await until(
-    "location.hash.includes('unit=U-FIN') && !!document.querySelector('.st-stack article')",
+    "location.hash.includes('unit=CUR-2') && !!document.querySelector('.st-stack article')",
     'back to unit',
   );
   await resize(320, 800);
@@ -319,7 +319,7 @@ try {
   await until("!!document.querySelector('textarea[aria-label=\"ردیف‌های امتیاز ماموریت‌ها\"]')", 'mission import form');
   await fill('textarea[aria-label="ردیف‌های امتیاز ماموریت‌ها"]', 'team:strategy-qa,1,7,browser import check');
   await evaluate("document.querySelector('textarea[aria-label=\"ردیف‌های امتیاز ماموریت‌ها\"]').closest('section').querySelector('button').click()");
-  await until("document.body.innerText.includes('۱ ردیف ثبت شد')", 'mission import completes');
+  await until("document.body?.innerText.includes('۱ ردیف ثبت شد')", 'mission import completes');
   await clickButton('امتیاز مأموریت‌ها');
   await until("document.querySelector('[aria-label=\"جدول امتیاز مأموریت‌ها\"]')?.innerText.includes('browser import check')", 'mission list refreshes after import');
   await evaluate("Array.from(document.querySelectorAll('tr')).find(row => row.textContent.includes('browser import check')).querySelector('button').click()");
@@ -333,7 +333,7 @@ try {
   await until("!document.querySelector('dialog[open]') && Array.from(document.querySelectorAll('tr')).some(r=>r.textContent.includes('browser import check') && r.textContent.includes('۱۲'))", 'corrected mission score refreshes');
   await evaluate("Array.from(document.querySelectorAll('tr')).find(row => row.textContent.includes('browser import check')).querySelector('button').click()");
   await clickButton('حذف امتیاز', 'dialog');
-  await until("!document.querySelector('dialog[open]') && !document.body.innerText.includes('browser import check')", 'mission deleted from list');
+  await until("!document.querySelector('dialog[open]') && !document.body?.innerText.includes('browser import check')", 'mission deleted from list');
   await clickButton('خروج');
   await until("!!document.querySelector('#admin-password') && !sessionStorage.getItem('hammasir-admin-session')", 'admin sign-out clears the session');
   assert.deepEqual(errors, []);

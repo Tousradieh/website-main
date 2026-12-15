@@ -13,7 +13,7 @@ export const Empty = ({ children = undefinedMapping }: { children?: ReactNode })
   <p className="st-muted">{children}</p>
 );
 export const digits = (v: number) => v.toLocaleString('fa-IR');
-export function Fields({ entries }: { entries: [string, ReactNode][] }) {
+export function Fields({ entries }: { entries: (readonly [string, ReactNode])[] }) {
   return (
     <dl className="st-fields">
       {entries.map(([key, value]) => (

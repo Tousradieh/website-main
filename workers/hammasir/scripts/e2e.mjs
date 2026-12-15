@@ -312,7 +312,7 @@ if (process.argv.includes('--strategy')) {
   check('existing session cannot write campaign data while paused', (await call('/api/profile', { token: tA, body: {} })).status === 403);
   const previewGraph = await call(preview + '/graph', { token: ADMIN });
   check('admin can preview when both switches are off', previewGraph.status === 200 && previewGraph.headers.get('cache-control') === 'private, no-store');
-  check('admin can read revision-scoped detail while paused', (await call(preview + '/objective/P12?version=' + encodeURIComponent(previewGraph.data.graph.revision), { token: ADMIN })).status === 200);
+  check('admin can read revision-scoped detail while paused', (await call(preview + '/objective/P3?version=' + encodeURIComponent(previewGraph.data.graph.revision), { token: ADMIN })).status === 200);
   check('strategy can open independently', (await setFeature('strategy', true)).data.features.campaign === false);
   const access = (await call('/api/access', { token: tA })).data;
   check('existing reviewer has guide-only access', access.canAccessGuide && !access.features.campaign && !Object.hasOwn(access, 'wallet'));
@@ -331,7 +331,7 @@ if (process.argv.includes('--strategy')) {
   const graph = await call(strategy+'/graph',{token:tA});
   check('draft version private and uncached', graph.status===200 && graph.data.graph.status==='draft' && graph.headers.get('cache-control').includes('no-store'));
   const version='?version='+encodeURIComponent(graph.data.graph.revision);
-  for (const suffix of ['/overview','/objective/P12','/edge/HP4','/unit/U-FIN']) {
+  for (const suffix of ['/overview','/objective/P3','/edge/HP4','/unit/U-FIN']) {
     check('protected read '+suffix,(await call(strategy+suffix+version,{token:tA})).status===200);
   }
   check('snapshot changes cannot mix versions',(await call(strategy+'/objective/P3?version=old',{token:tA})).status===409);
