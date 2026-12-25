@@ -17,7 +17,7 @@ export const CONTACT = {
   region: 'خراسان رضوی',
   postalCode: '',
   country: 'IR',
-  hours: 'شنبه تا چهارشنبه ۸:۰۰ تا ۱۶:۳۰ — پنجشنبه ۸:۰۰ تا ۱۳:۰۰',
+  hours: 'شنبه تا چهارشنبه ۷:۳۰ تا ۱۶:۳۰ — پنجشنبه ۷:۳۰ تا ۱۳:۰۰',
   hoursSchema: ['Sa-We 08:00-16:30', 'Th 08:00-13:00'],
   map: {
     lat: 36.325498,
@@ -34,11 +34,11 @@ export const CHAT_LINKS = [
     label: 'تماس تلفنی',
     href: `tel:${CONTACT.phoneTel}`,
   },
-  {
-    id: 'whatsapp',
-    label: 'واتساپ',
-    href: `https://wa.me/${whatsappNumber}`,
-  },
+  // {
+  //   id: 'whatsapp',
+  //   label: 'واتساپ',
+  //   href: `https://wa.me/${whatsappNumber}`,
+  // },
   {
     id: 'email',
     label: 'ایمیل',

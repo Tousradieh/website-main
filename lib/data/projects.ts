@@ -26,7 +26,7 @@ export const projects: Project[] = [
     id: 'p2',
     title: 'بهسازی آسفالت فرودگاه شهید هاشمی‌نژاد',
     client: 'اداره کل فرودگاه‌های استان',
-    date: 'سال اجرا در رزومه ذکر نشده',
+    date: '۱۴۰۳-۱۴۰۴',
     location: 'مشهد',
     status: 'completed',
     description: 'بهسازی و اجرای آسفالت در فرودگاه شهید هاشمی‌نژاد مشهد.',
